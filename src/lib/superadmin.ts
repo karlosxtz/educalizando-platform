@@ -1,8 +1,21 @@
 export const DEFAULT_SUPERADMIN_EMAIL = 'rafinhaagathathamy@gmail.com';
 
+function configuredSuperAdminEmails(): string[] {
+  const raw = [
+    DEFAULT_SUPERADMIN_EMAIL,
+    process.env.SUPERADMIN_EMAIL,
+    process.env.NEXT_PUBLIC_SUPERADMIN_EMAIL,
+  ]
+    .filter((value): value is string => Boolean(value && value.trim()))
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+
+  return [...new Set(raw)];
+}
+
 /**
- * Resolve o e-mail configurado para o SuperAdmin com fallback seguro para a conta
- * administrativa principal quando a variável de ambiente não estiver definida no runtime.
+ * Resolve o e-mail principal do SuperAdmin para exibição.
  */
 export function getSuperAdminEmail(): string {
   return (
@@ -14,5 +27,5 @@ export function getSuperAdminEmail(): string {
 
 export function isSuperAdminEmail(email?: string | null): boolean {
   if (!email) return false;
-  return email.trim().toLowerCase() === getSuperAdminEmail();
+  return configuredSuperAdminEmails().includes(email.trim().toLowerCase());
 }

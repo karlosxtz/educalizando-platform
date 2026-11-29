@@ -119,8 +119,13 @@ export async function proxy(request: NextRequest) {
   }
 
   const privateClientRoutes = ['/cliente/dashboard', '/cliente/conta', '/cliente/materiais', '/cliente/clubes', '/cliente/favoritos', '/aluno/dashboard', '/aluno/conta', '/aluno/materiais', '/aluno/clubes', '/aluno/favoritos']
-  if (privateClientRoutes.some((route) => pathname.startsWith(route)) && !userId) {
-    const url = request.nextUrl.clone(); url.pathname = '/cliente/login'; return NextResponse.redirect(url)
+  if (privateClientRoutes.some((route) => pathname.startsWith(route))) {
+    if (!userId) {
+      const url = request.nextUrl.clone(); url.pathname = '/cliente/login'; return NextResponse.redirect(url)
+    }
+    if (isSuperAdminEmail(userEmail)) {
+      const url = request.nextUrl.clone(); url.pathname = '/admin'; return NextResponse.redirect(url)
+    }
   }
 
   if (pathname.startsWith('/api/financeiro') || pathname.startsWith('/api/aluno/materiais')) {
