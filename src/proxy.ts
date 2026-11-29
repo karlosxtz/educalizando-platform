@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { requiresSecondFactor } from '@/lib/auth-assurance'
+import { isSuperAdminEmail } from '@/lib/superadmin'
 import { NextResponse,type NextRequest } from 'next/server'
 import { PUBLIC_DOCUMENT_PATH, publicDocumentStatus, publicDocumentError } from '@/lib/public-document-status'
 
@@ -105,8 +106,7 @@ export async function proxy(request: NextRequest) {
       }
       const url = request.nextUrl.clone(); url.pathname = '/login'; return NextResponse.redirect(url)
     }
-    const superAdminEmail = process.env.SUPERADMIN_EMAIL
-    if (!superAdminEmail || userEmail?.trim().toLowerCase() !== superAdminEmail.trim().toLowerCase()) {
+    if (!isSuperAdminEmail(userEmail)) {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 })
       }

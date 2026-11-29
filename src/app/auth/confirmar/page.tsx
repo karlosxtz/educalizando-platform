@@ -32,6 +32,10 @@ export default function ConfirmAuthPage() {
         const response = await fetch('/api/auth/complete', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } });
         if (!response.ok) throw new Error('Seu acesso foi confirmado, mas não foi possível concluir o cadastro. Tente entrar novamente.');
         const payload = await response.json();
+        if (payload.destination === '/admin') {
+          window.location.replace('/admin');
+          return;
+        }
         window.location.replace(safeAuthDestination(url.searchParams.get('next'), payload.destination));
       } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível confirmar seu acesso. Solicite um novo link.'); }
     })();

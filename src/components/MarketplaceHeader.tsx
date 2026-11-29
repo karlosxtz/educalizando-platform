@@ -5,6 +5,7 @@ import { PUBLIC_BRAND_LOGO } from '@/lib/brand-assets';
 
 import { useCart } from '@/components/store/CartContext';
 import { supabase } from '@/lib/supabase';
+import { isSuperAdminEmail } from '@/lib/superadmin';
 import { Heart,Menu,ShoppingCart,UserRound,X } from 'lucide-react';
 import Link from '@/components/OnDemandLink';
 import { useSearchParams } from 'next/navigation';
@@ -47,7 +48,8 @@ function MarketplaceHeaderInner() {
 
   useEffect(() => {
     const mountTimer = window.setTimeout(() => setIsMounted(true), 0);
-    const resolveArea = (user?: { user_metadata?: Record<string, unknown> } | null) => {
+    const resolveArea = (user?: { email?: string | null; user_metadata?: Record<string, unknown> } | null) => {
+      if (isSuperAdminEmail(user?.email)) return '/admin';
       const role = typeof user?.user_metadata?.role === 'string' ? user.user_metadata.role : localStorage.getItem('educalizando_active_role');
       if (role === 'affiliate') return '/dashboard/afiliacoes';
       if (role === 'creator' || localStorage.getItem('educalizando_creator_session')) return '/dashboard';

@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { attributeCreatorReferral } from '@/lib/creator-referral-service';
 import { NextResponse } from 'next/server';
 import { resolveAccountArea } from '@/lib/account-area';
+import { isSuperAdminEmail } from '@/lib/superadmin';
 
 export async function POST(request: Request) {
   const user = await getRequestUser(request);
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
       catch { console.error('[Auth] Não foi possível concluir a atribuição da indicação.'); }
     }
   }
-  const admin = Boolean(process.env.SUPERADMIN_EMAIL && user.email?.toLowerCase() === process.env.SUPERADMIN_EMAIL.toLowerCase());
+  const admin = isSuperAdminEmail(user.email);
   try {
     const area = await resolveAccountArea(user, supabaseAdmin);
     return NextResponse.json({ destination: admin ? '/admin' : area === 'creator' ? '/dashboard' : '/cliente/dashboard' });

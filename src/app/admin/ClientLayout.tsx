@@ -4,9 +4,10 @@ import { Activity,Bot,DollarSign,FileText,GraduationCap,Home,LogOut,Mail,Megapho
 import Link from '@/components/OnDemandLink';
 import { usePathname } from 'next/navigation';
 import { ReactNode,useEffect,useState } from 'react';
+import { getSuperAdminEmail } from '@/lib/superadmin';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  const adminEmail = process.env.SUPERADMIN_EMAIL || 'admin@educalizando.com.br';
+  const adminEmail = getSuperAdminEmail();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 

@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { supabaseAdmin } from './supabase';
 import { requiresSecondFactor } from './auth-assurance';
+import { isSuperAdminEmail } from './superadmin';
 
 /** Resolve a sessão tanto do Bearer token quanto do cookie SSR do Supabase. */
 export async function getRequestUser(request: Request) {
@@ -41,6 +42,5 @@ export async function getRequestUser(request: Request) {
 
 export async function isSuperAdmin(request: Request) {
   const user = await getRequestUser(request);
-  const configuredEmail = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
-  return Boolean(user?.email && configuredEmail && user.email.toLowerCase() === configuredEmail);
+  return isSuperAdminEmail(user?.email);
 }

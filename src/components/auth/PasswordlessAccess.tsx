@@ -42,6 +42,11 @@ export default function PasswordlessAccess({ destination = '/entrar' }: { destin
       }
       const response = await fetch('/api/auth/complete', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } });
       if (!response.ok) throw new Error('Não foi possível concluir seu cadastro.');
+      const payload = await response.json().catch(() => null);
+      if (payload?.destination === '/admin') {
+        window.location.assign('/admin');
+        return;
+      }
       window.location.assign(safeAuthDestination(destination));
     } catch { setMessage('Código inválido ou vencido. Solicite um novo e-mail.'); }
     finally { setBusy(false); }

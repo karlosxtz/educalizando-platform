@@ -24,6 +24,7 @@ ShieldCheck
 } from 'lucide-react';
 
 import { resetPasswordForEmail,signInUser } from '@/lib/supabase';
+import { isSuperAdminEmail } from '@/lib/superadmin';
 import {
 loginSchema,
 resetPasswordSchema,
@@ -78,8 +79,7 @@ function LoginPageContent() {
       
       // Usar window.location.href para forçar reload completo
       // garantindo que o cookie sb-access-token já esteja disponível antes do proxy verificar
-      const superAdminEmail = process.env.NEXT_PUBLIC_SUPERADMIN_EMAIL || 'rafinhaagathathamy@gmail.com';
-      if (values.email.toLowerCase() === superAdminEmail.toLowerCase()) {
+      if (isSuperAdminEmail(values.email)) {
         window.location.assign(new URL('/admin', window.location.origin));
       } else {
         // O painel inicial concentra o resumo da loja e os próximos passos.

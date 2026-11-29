@@ -9,6 +9,7 @@ import SystemBanners from '@/components/dashboard/SystemBanners';
 import { resolveContextForRoute,resolveUserRoles,UserRoles } from '@/lib/role-service';
 import { getCurrentCreatorStore } from '@/lib/store-service';
 import { getCurrentUserSession,isRealSupabaseConfigured,supabase } from '@/lib/supabase';
+import { isSuperAdminEmail } from '@/lib/superadmin';
 import { Store } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { usePathname,useRouter } from 'next/navigation';
@@ -67,8 +68,8 @@ export default function DashboardLayout({
           const context = resolveContextForRoute(pathname || '', userRoles);
 
           if (context === null) {
-            // Sem permissão para o dashboard — redirecionar para aluno
-            router.replace('/cliente/dashboard');
+            // Sem permissão para o dashboard — redirecionar admin para /admin ou aluno para /cliente/dashboard
+            router.replace(isSuperAdminEmail(user.email) ? '/admin' : '/cliente/dashboard');
             return;
           }
 

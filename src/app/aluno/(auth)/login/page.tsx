@@ -4,6 +4,7 @@ import { registerStudentInSupabase,signInStudent } from '@/lib/student-service';
 import PasswordlessAccess from '@/components/auth/PasswordlessAccess';
 import PasswordRecovery from '@/components/auth/PasswordRecovery';
 import { safeAuthDestination } from '@/lib/auth-navigation';
+import { isSuperAdminEmail } from '@/lib/superadmin';
 import { motion } from 'framer-motion';
 import { AlertCircle,ArrowRight,CheckCircle2,Download,GraduationCap,Loader2,Lock,Mail,Phone,ShieldCheck,ShoppingBag,Sparkles,UserCheck,UserPlus } from 'lucide-react';
 import Link from 'next/link';
@@ -46,7 +47,7 @@ function StudentLoginForm() {
     setLoading(true);
     try {
       await signInStudent({ email, password });
-      window.location.assign(getSafeReturnUrl());
+      window.location.assign(isSuperAdminEmail(email) ? '/admin' : getSafeReturnUrl());
     } catch (err: any) {
       console.error(err);
       setErrorMsg(err.message || 'Erro ao realizar login de cliente. Verifique seus dados.');
