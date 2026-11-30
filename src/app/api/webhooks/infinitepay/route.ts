@@ -42,7 +42,7 @@ async function creditExclusiveMaterialCreator(exclusivePayment: ExclusivePayment
     platform_fee_amount: Number(exclusivePayment.platform_fee_amount),
     asaas_fee_amount: 0,
     net_amount: Number(exclusivePayment.creator_net_amount),
-    description: `Material exclusivo: ${exclusivePayment.request.title} — repasse líquido após 13% da plataforma; parcelamento pago pelo cliente.`,
+    description: `Material exclusivo: ${exclusivePayment.request.title} — repasse líquido após 20% da plataforma; parcelamento pago pelo cliente.`,
     created_at: new Date().toISOString(),
   });
 
@@ -71,7 +71,7 @@ async function creditClubCreator(payment: ClubPaymentCredit, financials: ReturnT
     platform_fee_amount: financials.platformFeeAmount,
     asaas_fee_amount: 0,
     net_amount: financials.creatorNetAmount,
-    description: `Clube do Criador: ${(Array.isArray(payment.club) ? payment.club[0]?.name : payment.club?.name) || 'assinatura de 30 dias'} — repasse líquido após 13% da plataforma.`,
+    description: `Clube do Criador: ${(Array.isArray(payment.club) ? payment.club[0]?.name : payment.club?.name) || 'assinatura de 30 dias'} — repasse líquido após 20% da plataforma.`,
     created_at: new Date().toISOString(),
   });
   if (error && error.code !== '23505') throw error;

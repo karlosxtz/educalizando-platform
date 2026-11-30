@@ -11,8 +11,8 @@ assert.equal(creatorClubMaterialEligible('outro', { is_plr: true, has_plr_delive
 
 const financials = creatorClubFinancials(100, 'credit_card', 12);
 assert.equal(financials.grossAmount, 100, 'O valor do clube deve ser preservado como base da venda.');
-assert.equal(financials.platformFeeAmount, 13, 'A plataforma deve calcular 13% sobre a mensalidade definida pelo criador.');
-assert.equal(financials.creatorNetAmount, 87, 'Os juros do cartão não podem reduzir o repasse do criador.');
+assert.equal(financials.platformFeeAmount, 20, 'A plataforma deve calcular 20% sobre a mensalidade definida pelo criador.');
+assert.equal(financials.creatorNetAmount, 80, 'Os juros do cartão não podem reduzir o repasse do criador.');
 assert.equal(CREATOR_CLUB_DURATION_DAYS, 30, 'A assinatura deve liberar exatamente 30 dias por pagamento.');
 
 const checkout = readFileSync('src/app/api/creator-clubs/[clubId]/checkout/route.ts', 'utf8');

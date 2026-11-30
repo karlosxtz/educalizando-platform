@@ -1,6 +1,6 @@
 export type PlatformPaymentMethod = 'pix' | 'credit_card' | 'debit_card';
 
-export const PLATFORM_FEE_PERCENTAGE = 13;
+export const PLATFORM_FEE_PERCENTAGE = 20;
 export const PIX_PLATFORM_FEE_PERCENTAGE = PLATFORM_FEE_PERCENTAGE;
 export const MAX_CARD_INSTALLMENTS = 12;
 
@@ -25,7 +25,7 @@ export function normalizeInstallmentCount(value: unknown): number {
   return Number.isSafeInteger(installments) ? installments : 0;
 }
 
-/** A taxa comercial da Educalizando é sempre 13%, independentemente do meio. */
+/** A taxa comercial da Educalizando é sempre 20%, independentemente do meio. */
 export function getPlatformFeePercentage(_method?: unknown): number {
   return PLATFORM_FEE_PERCENTAGE;
 }

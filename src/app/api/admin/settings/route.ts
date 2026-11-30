@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       result = await supabaseAdmin
         .from('platform_settings')
         .update({
-          platform_fee_percentage: 13,
+          platform_fee_percentage: 20,
           platform_fixed_fee: 0,
           minimum_withdrawal_amount: minimumWithdrawalAmount,
           withdrawal_fee: withdrawalFee,
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       result = await supabaseAdmin
         .from('platform_settings')
         .insert([{
-          platform_fee_percentage: 13,
+          platform_fee_percentage: 20,
           platform_fixed_fee: 0,
           minimum_withdrawal_amount: minimumWithdrawalAmount,
           withdrawal_fee: withdrawalFee,

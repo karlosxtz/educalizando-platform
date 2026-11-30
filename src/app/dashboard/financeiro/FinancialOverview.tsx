@@ -32,7 +32,7 @@ export default function FinancialOverview(state: any) {
           <div className="space-y-1 text-center sm:text-left">
             <h3 className="font-extrabold text-slate-900">Pagamento seguro: <span className="text-emerald-600">PIX, débito ou crédito em até 12x.</span></h3>
             <p className="text-sm text-slate-500 font-medium">
-              A taxa da Educalizando é 13% sobre o valor original da venda. No cartão, os juros do parcelamento são pagos pelo cliente no checkout e não reduzem o saldo do criador.
+              A taxa da Educalizando é 20% sobre o valor original da venda (o criador recebe 80% líquidos direto na carteira). No cartão, os juros do parcelamento são pagos pelo cliente no checkout e não reduzem o saldo do criador.
             </p>
           </div>
         </div>
@@ -53,15 +53,15 @@ export default function FinancialOverview(state: any) {
             {(() => { const gross = Math.max(0, Number(calculatorPrice.replace(',', '.')) || 0); const installments = Number(calculatorInstallments); const platformFee = calculatePlatformFee(gross); const processingFee = calculatePaymentProcessingFee(gross, 'credit_card', installments); return <>
               <div className="rounded-xl bg-rose-50 border border-rose-200 p-3"><span className="block text-xs text-rose-700 font-bold">Educalizando ({PLATFORM_FEE_PERCENTAGE}%)</span><strong className="text-lg text-rose-800">-{formatCurrency(platformFee)}</strong></div>
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3"><span className="block text-xs text-amber-700 font-bold">Juros pagos pelo cliente ({CARD_PROCESSING_FEE_PERCENTAGES[installments as keyof typeof CARD_PROCESSING_FEE_PERCENTAGES]}%)</span><strong className="text-lg text-amber-800">{formatCurrency(processingFee)}</strong></div>
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3"><span className="block text-xs text-emerald-700 font-bold">Líquido do criador</span><strong className="text-lg text-emerald-800">{formatCurrency(Math.max(0, gross - platformFee))}</strong><span className="mt-1 block text-[10px] font-bold text-emerald-700">Recebe sempre 87% do preço original</span></div>
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3"><span className="block text-xs text-emerald-700 font-bold">Líquido do criador</span><strong className="text-lg text-emerald-800">{formatCurrency(Math.max(0, gross - platformFee))}</strong><span className="mt-1 block text-[10px] font-bold text-emerald-700">Recebe sempre 80% do preço original</span></div>
             </>; })()}
           </div>
         </div>
 
         <div className="relative z-10 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-200 bg-slate-50 px-5 py-4"><h3 className="font-extrabold text-slate-900">Tabela completa do cartão</h3><p className="mt-1 text-xs font-medium text-slate-600">O criador paga somente 13% da Educalizando. A taxa de cada parcelamento é acrescentada ao pagamento do cliente pela InfinitePay.</p></div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-white text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Pagamento</th><th className="px-5 py-3">Taxa Educalizando</th><th className="px-5 py-3">Juros do cliente</th><th className="px-5 py-3">Desconto do criador</th><th className="px-5 py-3">Criador recebe</th></tr></thead><tbody className="divide-y divide-slate-100">{Object.entries(CARD_PROCESSING_FEE_PERCENTAGES).map(([installments, processing]) => <tr key={installments} className="hover:bg-slate-50"><td className="px-5 py-3 font-black text-slate-900">Crédito em {installments}x</td><td className="px-5 py-3 font-bold text-blue-700">13,00%</td><td className="px-5 py-3 font-bold text-amber-700">{processing.toFixed(2).replace('.', ',')}% — cliente</td><td className="px-5 py-3 font-black text-rose-700">13,00%</td><td className="px-5 py-3 font-black text-emerald-700">87,00%</td></tr>)}</tbody></table></div>
-          <div className="border-t border-emerald-200 bg-emerald-50 px-5 py-4 text-xs font-semibold leading-relaxed text-emerald-900"><strong>Regra de repasse:</strong> no PIX, débito ou crédito de 1x a 12x, o criador recebe 87% do preço original. Os juros do cartão são cobrados do cliente.</div>
+          <div className="border-b border-slate-200 bg-slate-50 px-5 py-4"><h3 className="font-extrabold text-slate-900">Tabela completa do cartão</h3><p className="mt-1 text-xs font-medium text-slate-600">O criador paga somente 20% da Educalizando e recebe 80% líquidos na carteira. A taxa de cada parcelamento é acrescentada ao pagamento do cliente pela InfinitePay.</p></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-white text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Pagamento</th><th className="px-5 py-3">Taxa Educalizando</th><th className="px-5 py-3">Juros do cliente</th><th className="px-5 py-3">Desconto do criador</th><th className="px-5 py-3">Criador recebe</th></tr></thead><tbody className="divide-y divide-slate-100">{Object.entries(CARD_PROCESSING_FEE_PERCENTAGES).map(([installments, processing]) => <tr key={installments} className="hover:bg-slate-50"><td className="px-5 py-3 font-black text-slate-900">Crédito em {installments}x</td><td className="px-5 py-3 font-bold text-blue-700">20,00%</td><td className="px-5 py-3 font-bold text-amber-700">{processing.toFixed(2).replace('.', ',')}% — cliente</td><td className="px-5 py-3 font-black text-rose-700">20,00%</td><td className="px-5 py-3 font-black text-emerald-700">80,00%</td></tr>)}</tbody></table></div>
+          <div className="border-t border-emerald-200 bg-emerald-50 px-5 py-4 text-xs font-semibold leading-relaxed text-emerald-900"><strong>Regra de repasse:</strong> no PIX, débito ou crédito de 1x a 12x, a plataforma desconta 20% automaticamente e envia 80% do preço original para a carteira do criador. Os juros do cartão são cobrados do cliente.</div>
         </div>
 
         {/* Conclusão */}
@@ -116,7 +116,7 @@ export default function FinancialOverview(state: any) {
               Detalhamento Transparente de Taxas
             </h3>
             <p className="text-xs text-slate-500 font-medium">
-              Transparência total no repasse: a plataforma desconta 13%; os juros do parcelamento ficam com o cliente.
+              Transparência total no repasse: a plataforma desconta 20% e credita 80% na sua carteira; os juros do parcelamento ficam com o cliente.
             </p>
           </div>
         </div>
@@ -125,7 +125,7 @@ export default function FinancialOverview(state: any) {
           <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-1">
             <span className="text-[11px] font-bold text-slate-500 uppercase block">Taxas Educalizando</span>
             <div className="text-lg font-black text-slate-900">{formatCurrency(summary.taxasEducalizando)}</div>
-            <span className="text-[10px] text-slate-500 font-medium block">13% da plataforma em todas as vendas</span>
+            <span className="text-[10px] text-slate-500 font-medium block">20% da plataforma em todas as vendas</span>
           </div>
 
           <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-1">

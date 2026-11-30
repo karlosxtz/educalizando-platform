@@ -20,7 +20,7 @@ export function exclusiveFinancials(amount: number, paymentMethod: PlatformPayme
     paymentProcessingFeeAmount,
     totalFeePercentage: getPlatformFeePercentage(paymentMethod),
     // O parcelamento é pago pelo cliente no checkout. O criador arca somente
-    // com os 13% da plataforma sobre o valor original da proposta.
+    // com os 20% da plataforma sobre o valor original da proposta.
     creatorNetAmount: Number(Math.max(0, grossAmount - platformFeeAmount).toFixed(2))
   };
 }

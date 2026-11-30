@@ -35,7 +35,7 @@ export interface OrderRecord {
   subtotalAmount: number;
   totalAmount: number;
   platformFixedFeeAmount: number; // 0 — sem tarifa fixa
-  platformPercentageFeeAmount: number; // Taxa Educalizando de 13%
+  platformPercentageFeeAmount: number; // Taxa Educalizando de 20%
   platformFeeAmount: number; // Fixa + Percentual
   asaasFeeAmount: number; // Taxa real cobrada pelo Asaas (repassada ao criador)
   creatorNetAmount: number; // Valor líquido que vai para o saldo do criador
@@ -126,7 +126,7 @@ export function calculateOrderFinancials(
   const productCount = items.reduce((sum, item) => sum + (item.quantity || 1), 0);
   const subtotal = items.reduce((sum, item) => sum + Number(item.unitPrice || 0) * (item.quantity || 1), 0);
 
-  // Regra comercial vigente: taxa Educalizando de 13%, sem tarifa fixa.
+  // Regra comercial vigente: taxa Educalizando de 20%, sem tarifa fixa.
   // Os campos antigos de configuração são ignorados para impedir divergências
   // entre pedidos quando uma linha legada do banco ainda estiver desatualizada.
   const fixedFee = 0;
@@ -135,7 +135,7 @@ export function calculateOrderFinancials(
   const platformFee = Number((platformFixedFee + platformPercentageFee).toFixed(2));
 
   // O parcelamento é repassado ao comprador pela InfinitePay. Para o criador,
-  // o custo do meio de pagamento permanece zerado e só incidem os 13%.
+  // o custo do meio de pagamento permanece zerado e só incidem os 20%.
   const realFee = asaasFee !== undefined && asaasFee >= 0 ? asaasFee : estimateAsaasFee('pix', subtotal);
   const creatorNet = Number(Math.max(0, subtotal - platformFee - realFee - affiliateCommissionAmount).toFixed(2));
 

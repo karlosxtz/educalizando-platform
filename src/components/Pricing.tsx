@@ -10,7 +10,7 @@ export default function Pricing() {
   const [installments, setInstallments] = useState('1');
   const calculations = useMemo(() => {
     const gross = Math.max(0, Number(productPrice.replace(',', '.')) || 0);
-    const pixFee = gross * 0.13;
+    const pixFee = gross * 0.20;
     const processingRate = CARD_PROCESSING_FEE_PERCENTAGES[Number(installments) as keyof typeof CARD_PROCESSING_FEE_PERCENTAGES];
     const customerInstallmentFee = gross * (processingRate / 100);
     return { gross, pixFee, pixNet: gross - pixFee, customerInstallmentFee, cardNet: gross - pixFee };
@@ -62,7 +62,7 @@ export default function Pricing() {
               <span className="text-sm font-bold text-slate-500">/mês</span>
             </div>
             <p className="text-xs text-brand-navy font-bold pt-1">
-              O criador paga somente 13%; juros do cartão ficam com o cliente
+              O criador paga somente 20% (recebe 80%); juros do cartão ficam com o cliente
             </p>
           </div>
 
@@ -88,11 +88,11 @@ export default function Pricing() {
             <label className="block text-xs font-bold text-slate-700">Parcelas no cartão<select value={installments} onChange={(event) => setInstallments(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base font-bold text-slate-900 outline-none focus:border-brand-green">{Object.keys(CARD_PROCESSING_FEE_PERCENTAGES).map((value) => <option key={value} value={value}>{value}x</option>)}</select></label>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-white border border-slate-200 p-3">
-                <span className="block text-slate-500 font-semibold">PIX · taxa 13%</span>
+                <span className="block text-slate-500 font-semibold">PIX · taxa 20%</span>
                 <strong className="text-brand-green text-base">{formatBRL(calculations.pixNet)}</strong>
               </div>
               <div className="rounded-xl bg-white border border-brand-green/40 p-3">
-                <span className="block text-slate-500 font-semibold">Cartão {installments}x · criador recebe 87%</span>
+                <span className="block text-slate-500 font-semibold">Cartão {installments}x · criador recebe 80%</span>
                 <strong className="text-brand-green text-base">{formatBRL(calculations.cardNet)}</strong>
                 <span className="mt-1 block text-[10px] font-semibold text-amber-700">Juros do cliente: {formatBRL(calculations.customerInstallmentFee)}</span>
               </div>

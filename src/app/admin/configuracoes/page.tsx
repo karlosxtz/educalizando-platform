@@ -8,7 +8,7 @@ export default function SuperAdminConfiguracoes() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    platform_fee_percentage: 13,
+    platform_fee_percentage: 20,
     platform_fixed_fee: 0,
     minimum_withdrawal_amount: 50,
     withdrawal_fee: 0,
@@ -95,7 +95,7 @@ export default function SuperAdminConfiguracoes() {
                   readOnly
                   className="w-full bg-slate-900/60 border border-slate-800 rounded-lg px-4 py-2 text-slate-300 cursor-not-allowed"
                 />
-                <p className="text-xs text-slate-500">Taxa do criador: 13% sobre o valor original em qualquer meio. No cartão, os juros de 5,99% em 1x a 18,79% em 12x são pagos pelo cliente.</p>
+                <p className="text-xs text-slate-500">Taxa do criador: 20% sobre o valor original em qualquer meio (80% para o criador). No cartão, os juros de 5,99% em 1x a 18,79% em 12x são pagos pelo cliente.</p>
               </div>
 
               <div className="space-y-2">
