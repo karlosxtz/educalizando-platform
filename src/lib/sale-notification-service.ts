@@ -133,7 +133,7 @@ export async function notifyConfirmedSale(order: OrderRecord, options: {
         produto: productTitles,
         valor: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(order.creatorNetAmount),
         pedido: order.id,
-      }) + `\n\n📱 Contato do comprador: ${buyerPhone || 'não informado'}`)),
+      }))),
       sendTracked(buyerAttempt, () => sendEvolutionText(buyerPhone, buyerMessage + `${creatorLinks.length ? `\n\n${creatorLinks.join('\n')}` : ''}\n\n${accessLabel}: ${accessUrl}`)),
     ]);
   } catch (error) {
