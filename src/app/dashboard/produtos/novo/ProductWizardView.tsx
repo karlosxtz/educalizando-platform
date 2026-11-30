@@ -22,7 +22,7 @@ import ProductWizardStepThree from './ProductWizardStepThree';
 
 // State and actions stay in the page controller; this component renders the wizard shell.
 export default function ProductWizardView({ state }: { state: any }) {
-  const { editId, saving, errorMsg, currentStep, titulo, descricao, tipo, preco, ageRange, galleryUrls, setGalleryUrls, status, setStatus, isFree, isImportedWoo, confirmImportPrice, setConfirmImportPrice, orderBumpId, setOrderBumpId, availableProducts, handleNextStep, handlePrevStep, handleSaveProduct, previewUrl, categoryIds, educationLevelIds, arquivoUrl, deliveryFiles } = state;
+  const { editId, saving, errorMsg, currentStep, setCurrentStep, setErrorMsg, titulo, descricao, tipo, preco, ageRange, galleryUrls, setGalleryUrls, status, setStatus, isFree, isImportedWoo, confirmImportPrice, setConfirmImportPrice, orderBumpId, setOrderBumpId, availableProducts, handleNextStep, handlePrevStep, handleSaveProduct, previewUrl, categoryIds, educationLevelIds, arquivoUrl, deliveryFiles } = state;
   const completeness = productCompleteness({ titulo, descricao, tipo, preco: Number(String(preco || '0').replace(',', '.')), age_range: ageRange, gallery_urls: galleryUrls, capa_url: galleryUrls[0], is_free: isFree, category_ids: categoryIds, education_level_ids: educationLevelIds, preview_url: previewUrl, arquivo_url: arquivoUrl, delivery_files: deliveryFiles });
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
@@ -66,7 +66,7 @@ export default function ProductWizardView({ state }: { state: any }) {
             const isCurrent = currentStep === item.step;
 
             return (
-              <div key={item.step} aria-current={isCurrent ? 'step' : undefined} className="relative z-10 flex flex-col items-center gap-1.5 bg-white px-1 sm:px-2">
+              <div key={item.step} aria-current={isCurrent ? 'step' : undefined} onClick={() => { if ((isCompleted || editId) && typeof setCurrentStep === 'function') { setErrorMsg?.(null); setCurrentStep(item.step); } }} className={`relative z-10 flex flex-col items-center gap-1.5 bg-white px-1 sm:px-2 ${(isCompleted || editId) ? 'cursor-pointer' : ''}`}>
                 <div
                   className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-black transition-all ${
                     isCompleted
