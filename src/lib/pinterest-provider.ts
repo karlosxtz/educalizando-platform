@@ -11,8 +11,9 @@ export async function pinterestRequest(path: string, token: string, body?: unkno
   const config = pinterestConfig(); if (!config) throw new Error('Pinterest não ativado.');
   let response: Response;
   try {
-    response = await fetch(`https://${config.sandbox ? 'api-sandbox' : 'api'}.pinterest.com/v5${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) });
+    response = await fetch(`https://${config.sandbox ? 'api-sandbox' : 'api'}.pinterest.com/v5${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(15000) });
   } catch { throw new PinterestProviderError(0, !!body); }
+  if (response.status >= 300 && response.status < 400) throw new PinterestProviderError(response.status, !!body);
   if (!response.ok) throw new PinterestProviderError(response.status, !!body && (response.status >= 500 || response.status === 408));
   try { return await response.json(); } catch { throw new PinterestProviderError(response.status, !!body); }
 }
@@ -20,8 +21,9 @@ export async function pinterestTokens(code: string, refresh = false) {
   const config = pinterestConfig(); if (!config) throw new Error('Pinterest não ativado.');
   let response: Response;
   try {
-    response = await fetch(`https://${config.sandbox ? 'api-sandbox' : 'api'}.pinterest.com/v5/oauth/token`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${config.id}:${config.secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(refresh ? { grant_type: 'refresh_token', refresh_token: code } : { grant_type: 'authorization_code', code, redirect_uri: PINTEREST_CALLBACK }), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    response = await fetch(`https://${config.sandbox ? 'api-sandbox' : 'api'}.pinterest.com/v5/oauth/token`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${config.id}:${config.secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(refresh ? { grant_type: 'refresh_token', refresh_token: code } : { grant_type: 'authorization_code', code, redirect_uri: PINTEREST_CALLBACK }), redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000) });
   } catch { throw new PinterestProviderError(0); }
+  if (response.status >= 300 && response.status < 400) throw new PinterestProviderError(response.status);
   if (!response.ok) throw new PinterestProviderError(response.status);
   const data = await response.json();
   if (typeof data.access_token !== 'string' || !data.access_token || !Number.isFinite(data.expires_in) || data.expires_in <= 0 || (!refresh && typeof data.refresh_token !== 'string')) throw new PinterestProviderError(502);
