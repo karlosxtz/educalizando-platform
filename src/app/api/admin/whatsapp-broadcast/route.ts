@@ -1,6 +1,7 @@
-import { createHash } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { isSuperAdmin } from '@/lib/api-auth';
+import { getConfiguredCryptoSecret } from '@/lib/financial-configuration';
 import { supabaseAdmin } from '@/lib/supabase';
 import {
   firstName,
@@ -27,6 +28,50 @@ type BroadcastContact = {
 
 function phoneId(phone: string) {
   return createHash('sha256').update(`educalizando-broadcast:${phone}`).digest('hex').slice(0, 16);
+}
+
+function broadcastKey() {
+  return createHash('sha256').update(`broadcast-seal:${getConfiguredCryptoSecret()}`).digest();
+}
+
+function sealContact(contact: BroadcastContact): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', broadcastKey(), iv);
+  const payload = JSON.stringify({
+    id: contact.id,
+    name: contact.name,
+    role: contact.role,
+    storeName: contact.storeName,
+    phone: contact.phone,
+    phoneLabel: contact.phoneLabel,
+    source: contact.source,
+    exp: Date.now() + 6 * 60 * 60 * 1000,
+  });
+  const encrypted = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), encrypted].map((p) => p.toString('base64url')).join('.');
+}
+
+function unsealContact(token: string): BroadcastContact | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [iv, tag, data] = parts.map((p) => Buffer.from(p, 'base64url'));
+    const decipher = createDecipheriv('aes-256-gcm', broadcastKey(), iv);
+    decipher.setAuthTag(tag);
+    const parsed = JSON.parse(Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8'));
+    if (!parsed || typeof parsed.phone !== 'string' || Number(parsed.exp || 0) < Date.now()) return null;
+    return {
+      id: String(parsed.id || ''),
+      name: String(parsed.name || 'Cliente'),
+      role: parsed.role === 'creator' ? 'creator' : 'client',
+      storeName: typeof parsed.storeName === 'string' ? parsed.storeName : null,
+      phone: parsed.phone,
+      phoneLabel: String(parsed.phoneLabel || ''),
+      source: parsed.source === 'Criador' ? 'Criador' : 'Cliente',
+    };
+  } catch {
+    return null;
+  }
 }
 
 function readablePhone(phone: string) {
@@ -68,7 +113,6 @@ async function getAllBroadcastContacts(): Promise<BroadcastContact[]> {
       });
       return;
     }
-    // Se o mesmo número pertence a um criador e também comprou como cliente, prioriza Criador.
     if (role === 'creator' && existing.role !== 'creator') {
       existing.role = 'creator';
       existing.source = 'Criador';
@@ -135,7 +179,7 @@ async function getAllBroadcastContacts(): Promise<BroadcastContact[]> {
     if (data.users.length < 1000) break;
   }
 
-  // 3. Compradores registrados em pedidos (cobre clientes de checkout rápido)
+  // 3. Compradores registrados em pedidos
   const { data: orders } = await supabaseAdmin
     .from('orders')
     .select('buyer_name, buyer_phone, cliente_telefone')
@@ -174,7 +218,10 @@ export async function GET(request: Request) {
         connected: health.connected,
         state: health.state,
       },
-      contacts: contacts.map(({ phone: _phone, ...rest }) => rest),
+      contacts: contacts.map(({ phone: _phone, ...rest }) => ({
+        ...rest,
+        token: sealContact({ ...rest, phone: _phone }),
+      })),
       summary: {
         total: contacts.length,
         creators: creatorsCount,
@@ -187,15 +234,6 @@ export async function GET(request: Request) {
   }
 }
 
-function parseSelectedIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((id): id is string => typeof id === 'string' && /^[a-f0-9]{16}$/i.test(id)))].slice(0, 40);
-}
-
-async function pause(ms: number) {
-  await new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export async function POST(request: Request) {
   if (!(await isSuperAdmin(request))) {
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
@@ -205,21 +243,38 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       text?: unknown;
       imageUrl?: unknown;
+      contactTokens?: unknown;
       contactIds?: unknown;
     };
 
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 2500) : '';
     const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl.trim().slice(0, 2000) : '';
-    const selectedIds = parseSelectedIds(body.contactIds);
 
     if (!text) {
       return NextResponse.json({ error: 'Escreva a mensagem que será enviada.' }, { status: 400 });
     }
-    if (!selectedIds.length) {
-      return NextResponse.json({ error: 'Selecione pelo menos um contato.' }, { status: 400 });
-    }
     if (imageUrl && !/^https:\/\//i.test(imageUrl)) {
       return NextResponse.json({ error: 'A imagem anexada é inválida.' }, { status: 400 });
+    }
+
+    let targetContacts: BroadcastContact[] = [];
+    if (Array.isArray(body.contactTokens) && body.contactTokens.length > 0) {
+      const tokens = body.contactTokens
+        .filter((t): t is string => typeof t === 'string' && t.length <= 2000)
+        .slice(0, 10);
+      targetContacts = tokens.map(unsealContact).filter((c): c is BroadcastContact => Boolean(c));
+    } else if (Array.isArray(body.contactIds) && body.contactIds.length > 0) {
+      const ids = new Set(
+        body.contactIds
+          .filter((id): id is string => typeof id === 'string' && /^[a-f0-9]{16}$/i.test(id))
+          .slice(0, 10),
+      );
+      const all = await getAllBroadcastContacts();
+      targetContacts = all.filter((c) => ids.has(c.id));
+    }
+
+    if (!targetContacts.length) {
+      return NextResponse.json({ error: 'Nenhum contato válido informado ou sessão expirada. Recarregue a página.' }, { status: 400 });
     }
 
     const health = await getEvolutionInstanceHealth();
@@ -233,64 +288,56 @@ export async function POST(request: Request) {
       );
     }
 
-    const allContacts = await getAllBroadcastContacts();
-    const byId = new Map(allContacts.map((c) => [c.id, c]));
-    const batchContacts = selectedIds
-      .map((id) => byId.get(id))
-      .filter((contact): contact is BroadcastContact => Boolean(contact));
-
-    const failures: Array<{ id: string; name: string; error: string }> = [];
+    const failures: Array<{ id: string; name: string; phoneLabel: string; source: string; error: string }> = [];
+    const sentContacts: Array<{ id: string; name: string; phoneLabel: string; source: string }> = [];
     const sentIds: string[] = [];
-    let sent = 0;
 
-    for (let offset = 0; offset < batchContacts.length; offset += 4) {
-      const slice = batchContacts.slice(offset, offset + 4);
-      const results = await Promise.all(
-        slice.map(async (contact) => {
-          const message = renderBroadcastMessage(text, contact);
-          try {
-            let result = imageUrl
-              ? await sendEvolutionImage(contact.phone, imageUrl, message)
-              : await sendEvolutionText(contact.phone, message);
+    for (const contact of targetContacts) {
+      const message = renderBroadcastMessage(text, contact);
+      try {
+        let result = imageUrl
+          ? await sendEvolutionImage(contact.phone, imageUrl, message)
+          : await sendEvolutionText(contact.phone, message);
 
-            if (imageUrl && !result.sent && result.reason !== 'invalid_phone' && result.reason !== 'not_on_whatsapp') {
-              const fallback = await sendEvolutionText(contact.phone, message);
-              if (fallback.sent) result = fallback;
-            }
-            return { contact, result };
-          } catch (err) {
-            return {
-              contact,
-              result: {
-                sent: false,
-                error: err instanceof Error ? err.message : 'Erro ao enviar mensagem.',
-              },
-            };
-          }
-        }),
-      );
+        if (imageUrl && !result.sent && result.reason !== 'invalid_phone' && result.reason !== 'not_on_whatsapp') {
+          const fallback = await sendEvolutionText(contact.phone, message);
+          if (fallback.sent) result = fallback;
+        }
 
-      for (const { contact, result } of results) {
         if (result.sent) {
-          sent += 1;
           sentIds.push(contact.id);
+          sentContacts.push({
+            id: contact.id,
+            name: contact.name,
+            phoneLabel: contact.phoneLabel,
+            source: contact.source,
+          });
         } else {
           failures.push({
             id: contact.id,
             name: contact.name,
+            phoneLabel: contact.phoneLabel,
+            source: contact.source,
             error: result.error || 'Falha no envio.',
           });
         }
+      } catch (err) {
+        failures.push({
+          id: contact.id,
+          name: contact.name,
+          phoneLabel: contact.phoneLabel,
+          source: contact.source,
+          error: err instanceof Error ? err.message : 'Erro ao enviar mensagem.',
+        });
       }
-
-      if (offset + 4 < batchContacts.length) await pause(600);
     }
 
     return NextResponse.json({
       success: true,
-      sent,
+      sent: sentIds.length,
       failed: failures.length,
       sentIds,
+      sentContacts,
       failures,
     });
   } catch (error) {
