@@ -262,6 +262,13 @@ export function AffiliateWallet() {
                 </button>
               </p>
             </div>
+
+            <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 text-xs text-sky-950 space-y-1">
+              <p className="font-bold text-sky-900">Calendário de pagamentos (aos domingos)</p>
+              <p className="text-sky-900/90 leading-relaxed">
+                Valor mínimo: <strong>R$ 50,00</strong>. Saques solicitados de <strong>segunda a sábado</strong> são pagos no <strong>domingo</strong>; solicitações feitas <strong>no domingo</strong> caem no <strong>próximo domingo</strong>.
+              </p>
+            </div>
             
             <button
               onClick={handleWithdraw}

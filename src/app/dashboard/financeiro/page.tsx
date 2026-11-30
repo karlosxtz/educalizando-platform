@@ -16,6 +16,7 @@ getWalletTransactionsStatement
 import { MIN_WITHDRAWAL_AMOUNT,type CreatorPixKey,type WithdrawalRecord } from '@/lib/withdrawal-service';
 import {
 ArrowUpRight,
+CalendarDays,
 CheckCircle2,
 ChevronLeft,ChevronRight,
 Clock,
@@ -294,7 +295,7 @@ export default function FinancialWalletDashboardPage() {
         throw new Error(data.error || 'Erro ao solicitar saque PIX.');
       }
 
-      setWithdrawSuccess(`Saque de ${formatCurrency(val)} solicitado com sucesso${withdrawalFee > 0 ? ` (taxa: ${formatCurrency(withdrawalFee)})` : ''}! O saldo foi reservado e aguarda pagamento pela administração.`);
+      setWithdrawSuccess(`Saque de ${formatCurrency(val)} solicitado com sucesso${withdrawalFee > 0 ? ` (taxa: ${formatCurrency(withdrawalFee)})` : ''}! O saldo foi reservado e o pagamento será realizado no domingo (solicitações feitas no domingo caem no próximo domingo).`);
       setTimeout(() => {
         setShowWithdrawModal(false);
         loadData();
@@ -341,6 +342,20 @@ export default function FinancialWalletDashboardPage() {
             <ArrowUpRight className="w-4 h-4" />
             <span>Solicitar Saque PIX</span>
           </button>
+        </div>
+      </div>
+
+      <div className="bg-sky-50 border border-sky-200 rounded-3xl p-4 sm:p-5 shadow-xs flex items-start gap-3.5">
+        <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center shrink-0 mt-0.5">
+          <CalendarDays className="w-5 h-5" />
+        </div>
+        <div className="space-y-1 text-xs sm:text-sm text-sky-950">
+          <p className="font-black text-sky-900">Regras de Saque e Calendário de Pagamentos</p>
+          <p className="font-medium text-sky-900/90 leading-relaxed">
+            • <strong>Valor mínimo para saque:</strong> {formatCurrency(minimumWithdrawalAmount)}.<br />
+            • <strong>Pagamentos todos os domingos:</strong> Saques solicitados de <strong>segunda-feira a sábado</strong> são pagos no <strong>domingo</strong>.<br />
+            • <strong>Solicitações feitas no domingo:</strong> Serão pagas no <strong>próximo domingo</strong>.
+          </p>
         </div>
       </div>
 
