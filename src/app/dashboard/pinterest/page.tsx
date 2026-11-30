@@ -29,9 +29,11 @@ export default function PinterestPage() {
         if (!alive) return;
         setStore(current); setProducts(catalog.filter(product => product.status === 'publicado' && !product.excluido_em));
         const data = status as PinterestSnapshot; setSnapshot(data); setBoardId(data.account?.board_id || ''); setAutomatic(data.account?.auto_publish || false);
-        const result = new URLSearchParams(window.location.search).get('conexao');
+        const params = new URLSearchParams(window.location.search);
+        const result = params.get('conexao');
+        const reason = params.get('motivo');
         if (result === 'conectada') toast.success('Pinterest conectado! Escolha a pasta para seus materiais.');
-        else if (result) setError(result === 'cancelada' ? 'A conexão foi cancelada. Você pode tentar novamente.' : 'Não foi possível concluir a conexão. Tente conectar novamente.');
+        else if (result) setError(result === 'cancelada' ? 'A conexão foi cancelada. Você pode tentar novamente.' : `Não foi possível concluir a conexão${reason ? ` (${reason})` : ''}. Tente conectar novamente.`);
       } catch (cause) { if (alive) setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o Pinterest.'); }
       finally { if (alive) setLoading(false); }
     })();
