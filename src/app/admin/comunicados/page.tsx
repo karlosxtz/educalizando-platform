@@ -97,6 +97,7 @@ export default function AdminBroadcastPage() {
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [whatsappConnected, setWhatsappConnected] = useState<boolean | null>(null);
+  const [resettingHistory, setResettingHistory] = useState(false);
 
   const [sending, setSending] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -113,8 +114,11 @@ export default function AdminBroadcastPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Não foi possível carregar os contatos.');
         const list = (data.contacts || []) as BroadcastContact[];
+        const saved = (data.savedStatuses || {}) as Record<string, ContactDeliveryStatus>;
         setContacts(list);
-        setSelectedIds(new Set(list.map((c) => c.id)));
+        setStatuses(saved);
+        // Seleciona automaticamente quem ainda não recebeu nesta campanha
+        setSelectedIds(new Set(list.filter((c) => saved[c.id]?.state !== 'sent').map((c) => c.id)));
         setWhatsappConnected(Boolean(data.whatsapp?.connected));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : 'Erro ao carregar contatos.');
@@ -211,6 +215,24 @@ export default function AdminBroadcastPage() {
       return next;
     });
     toast.info('Contatos já enviados foram desmarcados.');
+  }
+
+  async function handleResetCampaign() {
+    if (sending || resettingHistory) return;
+    setResettingHistory(true);
+    try {
+      const res = await fetch('/api/admin/whatsapp-broadcast', { method: 'DELETE' });
+      if (!res.ok) throw new Error('Não foi possível limpar o histórico.');
+      setStatuses({});
+      setProgress(null);
+      setStatusFilter('all');
+      setSelectedIds(new Set(audienceContacts.map((c) => c.id)));
+      toast.success('Histórico limpo! Todos os contatos estão prontos para uma nova campanha.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao limpar histórico.');
+    } finally {
+      setResettingHistory(false);
+    }
   }
 
   function clearSelection() {
@@ -383,7 +405,18 @@ export default function AdminBroadcastPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {(sentContactsList.length > 0 || failedContactsList.length > 0) && (
+            <button
+              type="button"
+              disabled={sending || resettingHistory}
+              onClick={() => void handleResetCampaign()}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold disabled:opacity-50"
+            >
+              {resettingHistory ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+              Nova campanha (limpar histórico)
+            </button>
+          )}
           {whatsappConnected ? (
             <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
               <CheckCircle2 className="w-4 h-4" />

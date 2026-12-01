@@ -203,16 +203,34 @@ export async function GET(request: Request) {
   }
 
   try {
-    const [contacts, health] = await Promise.all([
+    const [contacts, health, historyResult] = await Promise.all([
       getAllBroadcastContacts(),
       getEvolutionInstanceHealth(),
+      supabaseAdmin
+        .from('admin_whatsapp_broadcast_deliveries')
+        .select('contact_id, status, error_message, updated_at')
+        .limit(10000),
     ]);
+
+    const historySupported = !historyResult.error || !['42P01', 'PGRST205'].includes(String(historyResult.error.code || ''));
+    const savedStatuses: Record<string, { state: 'sent' | 'failed'; error?: string; at: string }> = {};
+    if (!historyResult.error && Array.isArray(historyResult.data)) {
+      for (const row of historyResult.data) {
+        savedStatuses[row.contact_id] = {
+          state: row.status === 'sent' ? 'sent' : 'failed',
+          ...(row.error_message ? { error: row.error_message } : {}),
+          at: new Date(row.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        };
+      }
+    }
 
     const creatorsCount = contacts.filter((c) => c.role === 'creator').length;
     const clientsCount = contacts.filter((c) => c.role === 'client').length;
 
     return NextResponse.json({
       success: true,
+      historySupported,
+      savedStatuses,
       whatsapp: {
         configured: health.configured,
         connected: health.connected,
@@ -312,23 +330,61 @@ export async function POST(request: Request) {
             phoneLabel: contact.phoneLabel,
             source: contact.source,
           });
+          await supabaseAdmin
+            .from('admin_whatsapp_broadcast_deliveries')
+            .upsert({
+              contact_id: contact.id,
+              contact_name: contact.name,
+              contact_role: contact.role,
+              phone_label: contact.phoneLabel,
+              status: 'sent',
+              error_message: null,
+              updated_at: new Date().toISOString(),
+            })
+            .then(() => undefined, () => undefined);
         } else {
+          const errMsg = result.error || 'Falha no envio.';
           failures.push({
             id: contact.id,
             name: contact.name,
             phoneLabel: contact.phoneLabel,
             source: contact.source,
-            error: result.error || 'Falha no envio.',
+            error: errMsg,
           });
+          await supabaseAdmin
+            .from('admin_whatsapp_broadcast_deliveries')
+            .upsert({
+              contact_id: contact.id,
+              contact_name: contact.name,
+              contact_role: contact.role,
+              phone_label: contact.phoneLabel,
+              status: 'failed',
+              error_message: errMsg.slice(0, 500),
+              updated_at: new Date().toISOString(),
+            })
+            .then(() => undefined, () => undefined);
         }
       } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'Erro ao enviar mensagem.';
         failures.push({
           id: contact.id,
           name: contact.name,
           phoneLabel: contact.phoneLabel,
           source: contact.source,
-          error: err instanceof Error ? err.message : 'Erro ao enviar mensagem.',
+          error: errMsg,
         });
+        await supabaseAdmin
+          .from('admin_whatsapp_broadcast_deliveries')
+          .upsert({
+            contact_id: contact.id,
+            contact_name: contact.name,
+            contact_role: contact.role,
+            phone_label: contact.phoneLabel,
+            status: 'failed',
+            error_message: errMsg.slice(0, 500),
+            updated_at: new Date().toISOString(),
+          })
+          .then(() => undefined, () => undefined);
       }
     }
 
@@ -342,6 +398,22 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Não foi possível concluir o envio.';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!(await isSuperAdmin(request))) {
+    return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+  }
+  try {
+    await supabaseAdmin
+      .from('admin_whatsapp_broadcast_deliveries')
+      .delete()
+      .neq('contact_id', '');
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Não foi possível limpar o histórico.';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

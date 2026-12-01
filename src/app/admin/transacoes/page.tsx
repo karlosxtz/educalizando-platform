@@ -156,6 +156,39 @@ export default function SuperAdminTransacoes() {
         <p><strong>Antes de estornar:</strong> devolva o valor ao comprador pelo gateway quando aplicável. Esta ação da Educalizando revoga o acesso e registra os ajustes financeiros internos; ela não envia um PIX nem solicita reembolso automaticamente ao gateway.</p>
       </div>
 
+      {(() => {
+        const paid = transactions.filter((t) => t.status === 'paid');
+        const refundedCount = transactions.filter((t) => t.status === 'refunded').length;
+        const gross = paid.reduce((sum, t) => sum + Number(t.total_amount || 0), 0);
+        const platformFee = paid.reduce((sum, t) => sum + Number(t.platform_fee_amount || 0), 0);
+        const creatorNet = paid.reduce((sum, t) => sum + Number(t.creator_net_amount || 0), 0);
+        const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+        return (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4">
+              <p className="text-xs text-slate-400 uppercase font-bold">Vendas Pagas (Bruto)</p>
+              <p className="text-2xl text-white font-black mt-1">{loading ? '...' : fmt(gross)}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{paid.length} pedido(s) pago(s)</p>
+            </div>
+            <div className="bg-slate-950 border border-emerald-500/40 rounded-xl p-4">
+              <p className="text-xs text-emerald-400 uppercase font-bold">Receita Plataforma (Taxa 20%)</p>
+              <p className="text-2xl text-emerald-400 font-black mt-1">{loading ? '...' : fmt(platformFee)}</p>
+              <p className="text-xs text-slate-400 mt-0.5">Comissão retida pela Educalizando</p>
+            </div>
+            <div className="bg-slate-950 border border-blue-500/30 rounded-xl p-4">
+              <p className="text-xs text-blue-400 uppercase font-bold">Repasse Criadores (80%)</p>
+              <p className="text-2xl text-white font-black mt-1">{loading ? '...' : fmt(creatorNet)}</p>
+              <p className="text-xs text-slate-400 mt-0.5">Valor líquido creditado nas lojas</p>
+            </div>
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4">
+              <p className="text-xs text-slate-400 uppercase font-bold">Pedidos Estornados</p>
+              <p className="text-2xl text-white font-black mt-1">{loading ? '...' : refundedCount}</p>
+              <p className="text-xs text-slate-500 mt-0.5">Total registrado no histórico</p>
+            </div>
+          </div>
+        );
+      })()}
+
       <OrderOriginsPanel />
       <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
