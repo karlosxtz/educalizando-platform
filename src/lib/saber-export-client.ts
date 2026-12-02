@@ -35,7 +35,7 @@ async function exportResponse(token:string,endpoint:string) {
       await new Promise(resolve=>setTimeout(resolve,Math.max(500*(attempt+1),Math.max(0,retryAfter || 0)*1000)));continue;
     }
     const parameters=[...url.searchParams.keys()].join(', ');
-    const reason=response.status===429?'A origem limitou as consultas; aguarde antes de continuar.':[400,404,405,422].includes(response.status)?'A origem recusou a consulta; a paginação precisa ser conferida.':'A origem apresentou uma falha ao responder.';
+    const reason=response.status===429?'A origem limitou as consultas; aguarde antes de continuar.':response.status===410?'O marketplace de origem desativou ou encerrou este endereço de exportação (endpoint_retired). Confira lá na origem se existe um novo método ou cadastre/importe via WooCommerce.':[400,404,405,422].includes(response.status)?'A origem recusou a consulta; a paginação precisa ser conferida.':'A origem apresentou uma falha ao responder.';
     throw new ExportHttpError(response.status,`A exportação retornou HTTP ${response.status} ao consultar ${stage}${parameters?' (parâmetros: '+parameters+')':''}. ${reason}`);
   }
   throw new Error('A exportação não respondeu. O progresso foi preservado.');
