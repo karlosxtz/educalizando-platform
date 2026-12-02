@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { uploadToObjectStorage, UploadBucket } from '@/lib/object-storage-client';
 import { ProductDeliveryFile } from '@/lib/types';
 
-const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 function readableSize(bytes?: number | null) {
   if (!bytes) return '';
@@ -30,7 +30,7 @@ export default function DeliveryFilesUpload({ bucket, value, onChange, accept, m
     const invalid = selected.find((file) => file.size > MAX_FILE_BYTES || file.type.startsWith('video/'));
     if (invalid) {
       toast.error(invalid.size > MAX_FILE_BYTES
-        ? `${invalid.name} ultrapassa 15 MB.`
+        ? `${invalid.name} ultrapassa 50 MB.`
         : `${invalid.name} é um vídeo. Envie documentos, imagens ou arquivos compactados.`);
       return;
     }
@@ -60,7 +60,7 @@ export default function DeliveryFilesUpload({ bucket, value, onChange, accept, m
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <p className="text-sm font-black text-slate-900">Arquivos para entrega</p>
-        <p className="mt-1 text-xs font-medium text-slate-500">Sem limite de quantidade · máximo de 15 MB por arquivo.</p>
+        <p className="mt-1 text-xs font-medium text-slate-500">Sem limite de quantidade · máximo de 50 MB por arquivo.</p>
       </div>
       <button type="button" disabled={uploading} onClick={() => inputRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-black text-white hover:bg-blue-700 disabled:opacity-60">
         {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : value.length ? <Plus className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />}

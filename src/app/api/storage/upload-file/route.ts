@@ -8,7 +8,7 @@ import { materialObjectKey } from '@/lib/storage-object-name';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 const chunkSize = 3 * 1024 * 1024;
-const maxSize = 15 * 1024 * 1024;
+const maxSize = 50 * 1024 * 1024;
 type Manifest = { size: number; contentType: string; key: string; expires: number };
 
 // Temporary parts stay in the private bucket. No client-provided object paths
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       const name = String(form.get('name') || '');
       const contentType = String(form.get('contentType') || 'application/octet-stream');
       if (!Number.isSafeInteger(size) || size <= 0 || size > maxSize || !name || contentType.startsWith('video/')) {
-        return NextResponse.json({ error: 'Envie um arquivo de até 15 MB, sem vídeo.' }, { status: 400 });
+        return NextResponse.json({ error: 'Envie um arquivo de até 50 MB, sem vídeo.' }, { status: 400 });
       }
       const id = randomUUID();
       const ext = name.toLowerCase().match(/\.([a-z0-9]{1,10})$/)?.[1] || 'bin';

@@ -147,7 +147,7 @@ export default function ProductWizardStepThree({ state }: { state: any }) {
                     >
                       <span className="flex items-start gap-3">
                         <span className={`mt-0.5 rounded-full p-1 ${deliveryMethod === 'upload' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}><UploadCloud className="w-4 h-4" /></span>
-                        <span><span className="text-sm font-black text-slate-900">Upload dos arquivos</span><span className="mt-1 block text-xs font-medium text-slate-500">Quantidade ilimitada, até 15 MB por arquivo.</span></span>
+                        <span><span className="text-sm font-black text-slate-900">Upload dos arquivos</span><span className="mt-1 block text-xs font-medium text-slate-500">Quantidade ilimitada, até 50 MB por arquivo.</span></span>
                       </span>
                     </button>
                   </div>
@@ -177,13 +177,23 @@ export default function ProductWizardStepThree({ state }: { state: any }) {
                       <input
                         type="url"
                         value={driveLinkDraft}
-                        onChange={(e) => setDriveLinkDraft(e.target.value)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setDriveLinkDraft(raw);
+                          if (!raw.trim()) {
+                            setArquivoUrl(null);
+                          } else {
+                            try {
+                              setArquivoUrl(normalizeDeliveryLink(raw));
+                            } catch {}
+                          }
+                        }}
                         placeholder="https://drive.google.com/... ou https://1drv.ms/..."
                         className="w-full px-4 py-3 bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl text-slate-900 text-sm font-medium focus:outline-none shadow-sm"
                       />
                       <button type="button" onClick={() => {
                         let normalizedLink: string;
-                        if (!arquivoNome.trim()) { toast.error('Informe o nome do material antes de salvar o link.'); return; }
+                        if (!arquivoNome.trim()) setArquivoNome(state.titulo?.trim() || 'Material principal');
                         try {
                           normalizedLink = normalizeDeliveryLink(driveLinkDraft);
                         } catch { toast.error('Informe um link válido iniciado por https://.'); return; }

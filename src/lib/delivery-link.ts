@@ -10,7 +10,10 @@ export function isUploadedMaterial(value: string | null | undefined): boolean {
 }
 
 export function normalizeDeliveryLink(value: string): string {
-  const url = new URL(value.trim());
+  const trimmed = value.trim();
+  if (!trimmed) throw new Error('Informe um link válido iniciado por https://.');
+  const candidate = /^https?:\/\//i.test(trimmed) || trimmed.includes('://') ? trimmed : `https://${trimmed}`;
+  const url = new URL(candidate);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     throw new Error('Informe um link válido iniciado por https://.');
   }

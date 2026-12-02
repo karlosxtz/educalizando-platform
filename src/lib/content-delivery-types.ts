@@ -1,5 +1,5 @@
-export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
-export const MAX_FILE_SIZE_MB = 15;
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+export const MAX_FILE_SIZE_MB = 50;
 
 export const PROHIBITED_VIDEO_EXTENSIONS = [
   'mp4', 'mov', 'avi', 'mkv', 'webm', 'flv', 'mpeg', 'm4v', '3gp', 'wmv', 'ogv', 'ts', 'm2ts', 'vob'

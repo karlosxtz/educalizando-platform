@@ -1,5 +1,6 @@
 export type UploadBucket = 'product-covers' | 'product-files' | 'plr-files' | 'store-assets' | 'student-avatars' | 'main-banners';
-export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+export const MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const buckets = new Set<UploadBucket>(['product-covers', 'product-files', 'plr-files', 'store-assets', 'student-avatars', 'main-banners']);
 const imageExtensions: Record<string, string[]> = {
   'image/jpeg': ['jpg', 'jpeg'], 'image/png': ['png'], 'image/webp': ['webp'], 'image/gif': ['gif'], 'image/avif': ['avif'],
@@ -15,8 +16,10 @@ export function validateUploadMetadata(value: unknown): UploadMetadata {
     || /[\u0000-\u001f\u007f]/.test(body.fileName)
     || typeof body.contentType !== 'string' || body.contentType.length > 128
     || !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(body.contentType)) throw new Error('Dados do arquivo inválidos.');
-  if (!Number.isSafeInteger(body.size) || Number(body.size) <= 0 || Number(body.size) > MAX_UPLOAD_BYTES) {
-    throw new Error('O arquivo deve ter no máximo 15 MB e não pode estar vazio.');
+  const isDeliveryBucket = body.bucket === 'product-files' || body.bucket === 'plr-files';
+  const maxBytes = isDeliveryBucket ? MAX_UPLOAD_BYTES : MAX_IMAGE_UPLOAD_BYTES;
+  if (!Number.isSafeInteger(body.size) || Number(body.size) <= 0 || Number(body.size) > maxBytes) {
+    throw new Error(`O arquivo deve ter no máximo ${isDeliveryBucket ? 50 : 15} MB e não pode estar vazio.`);
   }
   if (body.contentType.startsWith('video/') || videoExtensions.test(body.fileName)) throw new Error('O envio de vídeos não é permitido.');
   if (body.bucket !== 'product-files' && body.bucket !== 'plr-files') {
@@ -43,7 +46,7 @@ export async function sendDirectStorageUpload(file: File, authorize: () => Promi
     headers['Cache-Control'] = cache;
     let response: Response;
     try {
-      response = await send(ticket.uploadUrl, { method: 'PUT', body: file, headers, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(120000) });
+      response = await send(ticket.uploadUrl, { method: 'PUT', body: file, headers, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(300000) });
     } catch {
       if (!attempt) continue;
       throw new Error('Não foi possível conectar ao armazenamento. Verifique sua conexão e tente novamente.');

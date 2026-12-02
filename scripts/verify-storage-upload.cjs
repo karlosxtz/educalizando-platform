@@ -40,7 +40,8 @@ async function call(fields) {
   user = null;
   assert.equal((await call({ action: 'init' })).status, 401);
   user = { id: 'user-a' };
-  assert.equal((await call({ action: 'init', name: 'big.zip', size: String(16 * 1024 * 1024) })).status, 400);
+  assert.equal((await call({ action: 'init', name: 'big.zip', size: String(51 * 1024 * 1024) })).status, 400);
+  assert.equal((await call({ action: 'init', name: 'exact50.zip', size: String(50 * 1024 * 1024) })).status, 200);
   for (const size of [2, 3 * 1024 * 1024 + 1, 15 * 1024 * 1024]) {
     const bytes = Buffer.alloc(size, 73);
     const { data: ticket, status } = await call({ action: 'init', name: 'file.zip', size: String(size) });

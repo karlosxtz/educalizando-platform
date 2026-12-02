@@ -421,9 +421,31 @@ function ProductWizardContent() {
     const computedCapaUrl = galleryUrls.length > 0 ? galleryUrls[0] : null;
     const firstDeliveryFile = deliveryMethod === 'upload' ? deliveryFiles[0] : null;
     const firstPlrDeliveryFile = plrDeliveryMethod === 'upload' ? plrDeliveryFiles[0] : null;
-    const finalArquivoUrl = deliveryMethod === 'upload' ? firstDeliveryFile?.url || null : arquivoUrl;
-    const finalArquivoNome = deliveryMethod === 'upload' ? firstDeliveryFile?.name || null : arquivoNome.trim() || null;
-    const finalPlrLicenseUrl = plrDeliveryMethod === 'upload' ? firstPlrDeliveryFile?.url || null : plrLicenseUrl;
+    let resolvedArquivoUrl = arquivoUrl;
+    if (deliveryMethod === 'link' && driveLinkDraft.trim()) {
+      try {
+        resolvedArquivoUrl = normalizeDeliveryLink(driveLinkDraft);
+      } catch {
+        setCurrentStep(3);
+        setErrorMsg('Informe um link de entrega válido iniciado por https://.');
+        setSaving(false);
+        return;
+      }
+    }
+    let resolvedPlrLicenseUrl = plrLicenseUrl;
+    if (isPlr && plrDeliveryMethod === 'link' && plrLicenseUrl?.trim()) {
+      try {
+        resolvedPlrLicenseUrl = normalizeDeliveryLink(plrLicenseUrl);
+      } catch {
+        setCurrentStep(3);
+        setErrorMsg('Informe um link válido para a licença PLR.');
+        setSaving(false);
+        return;
+      }
+    }
+    const finalArquivoUrl = deliveryMethod === 'upload' ? firstDeliveryFile?.url || null : resolvedArquivoUrl;
+    const finalArquivoNome = deliveryMethod === 'upload' ? firstDeliveryFile?.name || null : arquivoNome.trim() || (finalArquivoUrl ? titulo.trim() || 'Material principal' : null);
+    const finalPlrLicenseUrl = plrDeliveryMethod === 'upload' ? firstPlrDeliveryFile?.url || null : resolvedPlrLicenseUrl;
 
     if (isImportedWoo && !confirmImportPrice) {
       setCurrentStep(4);
