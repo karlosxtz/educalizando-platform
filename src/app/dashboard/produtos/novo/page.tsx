@@ -61,6 +61,8 @@ function ProductWizardContent() {
   const [arquivoNome, setArquivoNome] = useState('');
   const [deliveryFiles, setDeliveryFiles] = useState<ProductDeliveryFile[]>([]);
   const [driveLinkDraft, setDriveLinkDraft] = useState('');
+  const [driveLinks, setDriveLinks] = useState<Array<{ name: string; url: string }>>([{ name: '', url: '' }]);
+  const [linksSavedConfirmed, setLinksSavedConfirmed] = useState<{ count: number; mode: 'saved' | 'draft'; names: string[] } | null>(null);
   const [status, setStatus] = useState<'publicado' | 'rascunho'>('publicado');
   const [isImportedWoo, setIsImportedWoo] = useState(false);
   const [confirmImportPrice, setConfirmImportPrice] = useState(false);
@@ -156,9 +158,28 @@ function ProductWizardContent() {
             
             setArquivoUrl(existing.arquivo_url);
             setArquivoNome(existing.arquivo_nome || '');
-            setDeliveryFiles(existing.delivery_files?.length ? existing.delivery_files : existing.arquivo_url && isUploadedMaterial(existing.arquivo_url) ? [{ url: existing.arquivo_url, name: existing.arquivo_nome || 'Arquivo principal' }] : []);
-            setDeliveryMethod(isUploadedMaterial(existing.arquivo_url) ? 'upload' : 'link');
+            const existingUploaded = isUploadedMaterial(existing.arquivo_url);
+            setDeliveryFiles(existing.delivery_files?.length ? existing.delivery_files : existing.arquivo_url && existingUploaded ? [{ url: existing.arquivo_url, name: existing.arquivo_nome || 'Arquivo principal' }] : []);
+            setDeliveryMethod(existingUploaded ? 'upload' : 'link');
             setDriveLinkDraft(existing.arquivo_url || '');
+            if (!existingUploaded) {
+              const loadedLinks = existing.delivery_files?.length
+                ? existing.delivery_files.slice(0, 4).map(file => ({ name: file.name || '', url: file.url }))
+                : existing.arquivo_url
+                  ? [{ name: existing.arquivo_nome || '', url: existing.arquivo_url }]
+                  : [{ name: '', url: '' }];
+              setDriveLinks(loadedLinks);
+              const validLoaded = loadedLinks.filter(item => item.url.trim());
+              if (validLoaded.length > 0) {
+                setLinksSavedConfirmed({
+                  count: validLoaded.length,
+                  mode: 'saved',
+                  names: validLoaded.map((item, idx) => item.name.trim() || `Material ${idx + 1}`)
+                });
+              }
+            } else {
+              setDriveLinks([{ name: '', url: '' }]);
+            }
             if (existing.arquivo_url && (existing.arquivo_url.startsWith('http://') || existing.arquivo_url.startsWith('https://'))) {
               if (!existing.arquivo_url.includes('supabase.co')) {
                 setDeliveryMethod('link');
@@ -231,7 +252,12 @@ function ProductWizardContent() {
           if (savedDraft) {
             try {
               const draft = JSON.parse(savedDraft);
-              setTitulo(draft.titulo || ''); setDescricao(draft.descricao || ''); setTipo(draft.tipo || 'pdf'); setPageCount(draft.pageCount || ''); setAgeRange(draft.ageRange || ''); setFormatDetails(draft.formatDetails || ''); setColorMode(draft.colorMode || ''); setPreco(draft.preco || ''); setPrecoOriginal(draft.precoOriginal || ''); setDeliveryMethod(draft.deliveryMethod === 'upload' ? 'upload' : 'link'); setArquivoUrl(draft.arquivoUrl || null); setArquivoNome(draft.arquivoNome || ''); setDriveLinkDraft(draft.driveLinkDraft || ''); setPlrDeliveryMethod(draft.plrDeliveryMethod === 'link' ? 'link' : 'upload'); setPlrLicenseUrl(draft.plrLicenseUrl || null); setCategoryIds(Array.isArray(draft.categoryIds) ? draft.categoryIds.slice(0, 5) : draft.categoryId ? [draft.categoryId] : []); setEducationLevelIds(Array.isArray(draft.educationLevelIds) ? draft.educationLevelIds.slice(0, 5) : draft.educationLevelId ? [draft.educationLevelId] : []); setSeasonalTags(draft.seasonalTags || []); setProductTags(normalizeProductTags(Array.isArray(draft.productTags) ? draft.productTags : typeof draft.productTags === 'string' ? [draft.productTags] : [])); setIsFree(Boolean(draft.isFree)); setIsPlr(Boolean(draft.isPlr)); setPlrDescricao(draft.plrDescricao || ''); setPrecoPlr(draft.precoPlr || '99,90'); setCurrentStep(1);
+              const restoredLinks = Array.isArray(draft.driveLinks) && draft.driveLinks.length > 0
+                ? draft.driveLinks.slice(0, 4).map((item: { name?: string; url?: string }) => ({ name: item?.name || '', url: item?.url || '' }))
+                : draft.driveLinkDraft
+                  ? [{ name: draft.arquivoNome || '', url: draft.driveLinkDraft }]
+                  : [{ name: '', url: '' }];
+              setTitulo(draft.titulo || ''); setDescricao(draft.descricao || ''); setTipo(draft.tipo || 'pdf'); setPageCount(draft.pageCount || ''); setAgeRange(draft.ageRange || ''); setFormatDetails(draft.formatDetails || ''); setColorMode(draft.colorMode || ''); setPreco(draft.preco || ''); setPrecoOriginal(draft.precoOriginal || ''); setDeliveryMethod(draft.deliveryMethod === 'upload' ? 'upload' : 'link'); setArquivoUrl(draft.arquivoUrl || null); setArquivoNome(draft.arquivoNome || ''); setDriveLinkDraft(draft.driveLinkDraft || restoredLinks[0]?.url || ''); setDriveLinks(restoredLinks); setPlrDeliveryMethod(draft.plrDeliveryMethod === 'link' ? 'link' : 'upload'); setPlrLicenseUrl(draft.plrLicenseUrl || null); setCategoryIds(Array.isArray(draft.categoryIds) ? draft.categoryIds.slice(0, 5) : draft.categoryId ? [draft.categoryId] : []); setEducationLevelIds(Array.isArray(draft.educationLevelIds) ? draft.educationLevelIds.slice(0, 5) : draft.educationLevelId ? [draft.educationLevelId] : []); setSeasonalTags(draft.seasonalTags || []); setProductTags(normalizeProductTags(Array.isArray(draft.productTags) ? draft.productTags : typeof draft.productTags === 'string' ? [draft.productTags] : [])); setIsFree(Boolean(draft.isFree)); setIsPlr(Boolean(draft.isPlr)); setPlrDescricao(draft.plrDescricao || ''); setPrecoPlr(draft.precoPlr || '99,90'); setCurrentStep(1);
             } catch { localStorage.removeItem('educalizando_product_draft_v1'); }
           }
           if (suggestedTheme && SCHOOL_CALENDAR_TAGS.includes(suggestedTheme as typeof SCHOOL_CALENDAR_TAGS[number])) setSeasonalTags([suggestedTheme as typeof SCHOOL_CALENDAR_TAGS[number]]);
@@ -249,9 +275,9 @@ function ProductWizardContent() {
 
   useEffect(() => {
     if (loading || editId || plrProductId) return;
-    const draft = { titulo, descricao, tipo, pageCount, ageRange, formatDetails, colorMode, preco, precoOriginal, deliveryMethod, arquivoUrl, arquivoNome, driveLinkDraft, plrDeliveryMethod, plrLicenseUrl, categoryIds, educationLevelIds, seasonalTags, productTags, isFree, isPlr, plrDescricao, precoPlr };
+    const draft = { titulo, descricao, tipo, pageCount, ageRange, formatDetails, colorMode, preco, precoOriginal, deliveryMethod, arquivoUrl, arquivoNome, driveLinkDraft, driveLinks, plrDeliveryMethod, plrLicenseUrl, categoryIds, educationLevelIds, seasonalTags, productTags, isFree, isPlr, plrDescricao, precoPlr };
     if (Object.values(draft).some(value => Array.isArray(value) ? value.length : Boolean(value))) localStorage.setItem('educalizando_product_draft_v1', JSON.stringify(draft));
-  }, [loading, editId, plrProductId, titulo, descricao, tipo, pageCount, ageRange, formatDetails, colorMode, preco, precoOriginal, deliveryMethod, arquivoUrl, arquivoNome, driveLinkDraft, plrDeliveryMethod, plrLicenseUrl, categoryIds, educationLevelIds, seasonalTags, productTags, isFree, isPlr, plrDescricao, precoPlr]);
+  }, [loading, editId, plrProductId, titulo, descricao, tipo, pageCount, ageRange, formatDetails, colorMode, preco, precoOriginal, deliveryMethod, arquivoUrl, arquivoNome, driveLinkDraft, driveLinks, plrDeliveryMethod, plrLicenseUrl, categoryIds, educationLevelIds, seasonalTags, productTags, isFree, isPlr, plrDescricao, precoPlr]);
 
   const bnccSubjects = useMemo(() => Array.from(new Set(
     bnccSkillsMaster.map(skill => skill.subject).filter((subject): subject is string => Boolean(subject))
@@ -349,9 +375,12 @@ function ProductWizardContent() {
       }
       if (deliveryMethod === 'link') {
         try {
-          setArquivoUrl(normalizeDeliveryLink(driveLinkDraft));
-        } catch {
-          setErrorMsg('Informe um link de entrega válido iniciado por https://.');
+          const normalizedLinks = normalizeDriveLinksList();
+          setArquivoUrl(normalizedLinks[0].url);
+          setArquivoNome(normalizedLinks[0].name);
+          setDriveLinkDraft(normalizedLinks[0].url);
+        } catch (err: unknown) {
+          setErrorMsg(err instanceof Error ? err.message : 'Informe um link de entrega válido iniciado por https://.');
           return;
         }
       }
@@ -391,35 +420,61 @@ function ProductWizardContent() {
     }
   };
 
+  const normalizeDriveLinksList = (): ProductDeliveryFile[] => {
+    const nonEmpty = driveLinks.filter(item => item.url.trim() || item.name.trim()).slice(0, 4);
+    if (nonEmpty.length === 0) {
+      throw new Error('Informe pelo menos um link de entrega válido iniciado por https://.');
+    }
+    return nonEmpty.map((item, index) => {
+      if (!item.url.trim()) {
+        throw new Error(`Preencha o endereço do Link ${index + 1} ou remova o item.`);
+      }
+      const normalizedUrl = normalizeDeliveryLink(item.url);
+      const resolvedName = item.name.trim() || (index === 0 ? titulo.trim() || 'Material principal' : `Material ${index + 1}`);
+      return { url: normalizedUrl, name: resolvedName };
+    });
+  };
+
   const handleSaveDeliveryLink = async () => {
-    let normalizedLink: string;
+    let normalizedLinks: ProductDeliveryFile[];
     try {
-      normalizedLink = normalizeDeliveryLink(driveLinkDraft);
-    } catch {
-      toast.error('Informe um link válido iniciado por https://.');
+      normalizedLinks = normalizeDriveLinksList();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Informe um link válido iniciado por https://.');
       return;
     }
 
-    const resolvedName = arquivoNome.trim() || titulo.trim() || 'Material principal';
-    setArquivoNome(resolvedName);
-    setDriveLinkDraft(normalizedLink);
-    setArquivoUrl(normalizedLink);
+    setDriveLinks(normalizedLinks.map(item => ({ name: item.name, url: item.url })));
+    setArquivoNome(normalizedLinks[0].name);
+    setDriveLinkDraft(normalizedLinks[0].url);
+    setArquivoUrl(normalizedLinks[0].url);
 
     if (!editId) {
-      toast.success('Link validado! Avance até a etapa 4 e clique em "Publicar Produto Didático" para salvar.');
+      setLinksSavedConfirmed({
+        count: normalizedLinks.length,
+        mode: 'draft',
+        names: normalizedLinks.map(item => item.name)
+      });
+      toast.success(`${normalizedLinks.length} ${normalizedLinks.length === 1 ? 'link validado e salvo' : 'links validados e salvos'} no rascunho! Conclua a etapa 4 para publicar.`);
       return;
     }
 
     setSavingLink(true);
     try {
       await updateProduct(editId, {
-        arquivo_url: normalizedLink,
-        arquivo_nome: resolvedName,
-        delivery_files: []
+        arquivo_url: normalizedLinks[0].url,
+        arquivo_nome: normalizedLinks[0].name,
+        delivery_files: normalizedLinks
       });
-      toast.success('Link de entrega salvo no produto!');
+      setLinksSavedConfirmed({
+        count: normalizedLinks.length,
+        mode: 'saved',
+        names: normalizedLinks.map(item => item.name)
+      });
+      toast.success(`${normalizedLinks.length} ${normalizedLinks.length === 1 ? 'link salvo no produto' : 'links salvos no produto'} e pronto(s) para entrega!`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar o link no produto.');
+      setLinksSavedConfirmed(null);
+      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar os links no produto.');
     } finally {
       setSavingLink(false);
     }
@@ -456,13 +511,13 @@ function ProductWizardContent() {
     const computedCapaUrl = galleryUrls.length > 0 ? galleryUrls[0] : null;
     const firstDeliveryFile = deliveryMethod === 'upload' ? deliveryFiles[0] : null;
     const firstPlrDeliveryFile = plrDeliveryMethod === 'upload' ? plrDeliveryFiles[0] : null;
-    let resolvedArquivoUrl = arquivoUrl;
-    if (deliveryMethod === 'link' && driveLinkDraft.trim()) {
+    let resolvedLinks: ProductDeliveryFile[] = [];
+    if (deliveryMethod === 'link') {
       try {
-        resolvedArquivoUrl = normalizeDeliveryLink(driveLinkDraft);
-      } catch {
+        resolvedLinks = normalizeDriveLinksList();
+      } catch (err: unknown) {
         setCurrentStep(3);
-        setErrorMsg('Informe um link de entrega válido iniciado por https://.');
+        setErrorMsg(err instanceof Error ? err.message : 'Informe um link de entrega válido iniciado por https://.');
         setSaving(false);
         return;
       }
@@ -478,8 +533,9 @@ function ProductWizardContent() {
         return;
       }
     }
-    const finalArquivoUrl = deliveryMethod === 'upload' ? firstDeliveryFile?.url || null : resolvedArquivoUrl;
-    const finalArquivoNome = deliveryMethod === 'upload' ? firstDeliveryFile?.name || null : arquivoNome.trim() || (finalArquivoUrl ? titulo.trim() || 'Material principal' : null);
+    const finalArquivoUrl = deliveryMethod === 'upload' ? firstDeliveryFile?.url || null : resolvedLinks[0]?.url || null;
+    const finalArquivoNome = deliveryMethod === 'upload' ? firstDeliveryFile?.name || null : resolvedLinks[0]?.name || null;
+    const finalDeliveryFiles = deliveryMethod === 'upload' ? deliveryFiles : resolvedLinks;
     const finalPlrLicenseUrl = plrDeliveryMethod === 'upload' ? firstPlrDeliveryFile?.url || null : resolvedPlrLicenseUrl;
 
     if (isImportedWoo && !confirmImportPrice) {
@@ -507,7 +563,7 @@ function ProductWizardContent() {
           capa_url: computedCapaUrl,
           arquivo_url: finalArquivoUrl,
           arquivo_nome: finalArquivoNome,
-          delivery_files: deliveryMethod === 'upload' ? deliveryFiles : [],
+          delivery_files: finalDeliveryFiles,
           status,
           category_id: categoryIds[0] || null,
           category_ids: categoryIds,
@@ -546,7 +602,7 @@ function ProductWizardContent() {
           capa_url: computedCapaUrl,
           arquivo_url: finalArquivoUrl,
           arquivo_nome: finalArquivoNome,
-          delivery_files: deliveryMethod === 'upload' ? deliveryFiles : [],
+          delivery_files: finalDeliveryFiles,
           status,
           category_id: categoryIds[0] || null,
           category_ids: categoryIds,
@@ -590,7 +646,7 @@ function ProductWizardContent() {
     );
   }
 
-  return <ProductWizardView state={{ router, searchParams, editId, plrProductId, suggestedTheme, suggestedTitle, loading, setLoading, saving, setSaving, savingLink, store, setStore, categories, setCategories, educationLevels, setEducationLevels, bnccSkillsMaster, setBnccSkillsMaster, errorMsg, setErrorMsg, currentStep, setCurrentStep, titulo, setTitulo, descricao, setDescricao, tipo, setTipo, pageCount, setPageCount, ageRange, setAgeRange, formatDetails, setFormatDetails, colorMode, setColorMode, previewUrl, setPreviewUrl, presentationVideoUrl, setPresentationVideoUrl, videoAsCover, setVideoAsCover, preco, setPreco, precoOriginal, setPrecoOriginal, galleryUrls, setGalleryUrls, deliveryMethod, setDeliveryMethod, arquivoUrl, setArquivoUrl, arquivoNome, setArquivoNome, driveLinkDraft, setDriveLinkDraft, deliveryFiles, setDeliveryFiles, status, setStatus, isImportedWoo, confirmImportPrice, setConfirmImportPrice, categoryIds, setCategoryIds, educationLevelIds, setEducationLevelIds, seasonalTags, setSeasonalTags, productTags, setProductTags, aiConfigured, setAiConfigured, aiGenerating, setAiGenerating, isSeasonalPickerOpen, setIsSeasonalPickerOpen, seasonalTagSearch, setSeasonalTagSearch, seasonalSuggestions, selectedBnccSkills, setSelectedBnccSkills, usesBncc, setUsesBncc, bnccSearch, setBnccSearch, bnccStage, setBnccStage, bnccSubject, setBnccSubject, isFree, setIsFree, isPlr, setIsPlr, plrDescricao, setPlrDescricao, precoPlr, setPrecoPlr, plrLicenseUrl, setPlrLicenseUrl, plrDeliveryFiles, setPlrDeliveryFiles, plrDeliveryMethod, setPlrDeliveryMethod, plrSourceTitle, setPlrSourceTitle, allowAffiliates, setAllowAffiliates, affiliateCommissionRate, setAffiliateCommissionRate, orderBumpId, setOrderBumpId, availableProducts, setAvailableProducts, formatOptions, bnccSubjects, filteredBnccSkills, handleOptimizeAll, handleNextStep, handlePrevStep, handleSaveDeliveryLink, handleSaveProduct, categoryOptions, educationOptions }} />;
+  return <ProductWizardView state={{ router, searchParams, editId, plrProductId, suggestedTheme, suggestedTitle, loading, setLoading, saving, setSaving, savingLink, store, setStore, categories, setCategories, educationLevels, setEducationLevels, bnccSkillsMaster, setBnccSkillsMaster, errorMsg, setErrorMsg, currentStep, setCurrentStep, titulo, setTitulo, descricao, setDescricao, tipo, setTipo, pageCount, setPageCount, ageRange, setAgeRange, formatDetails, setFormatDetails, colorMode, setColorMode, previewUrl, setPreviewUrl, presentationVideoUrl, setPresentationVideoUrl, videoAsCover, setVideoAsCover, preco, setPreco, precoOriginal, setPrecoOriginal, galleryUrls, setGalleryUrls, deliveryMethod, setDeliveryMethod, arquivoUrl, setArquivoUrl, arquivoNome, setArquivoNome, driveLinkDraft, setDriveLinkDraft, driveLinks, setDriveLinks, linksSavedConfirmed, setLinksSavedConfirmed, deliveryFiles, setDeliveryFiles, status, setStatus, isImportedWoo, confirmImportPrice, setConfirmImportPrice, categoryIds, setCategoryIds, educationLevelIds, setEducationLevelIds, seasonalTags, setSeasonalTags, productTags, setProductTags, aiConfigured, setAiConfigured, aiGenerating, setAiGenerating, isSeasonalPickerOpen, setIsSeasonalPickerOpen, seasonalTagSearch, setSeasonalTagSearch, seasonalSuggestions, selectedBnccSkills, setSelectedBnccSkills, usesBncc, setUsesBncc, bnccSearch, setBnccSearch, bnccStage, setBnccStage, bnccSubject, setBnccSubject, isFree, setIsFree, isPlr, setIsPlr, plrDescricao, setPlrDescricao, precoPlr, setPrecoPlr, plrLicenseUrl, setPlrLicenseUrl, plrDeliveryFiles, setPlrDeliveryFiles, plrDeliveryMethod, setPlrDeliveryMethod, plrSourceTitle, setPlrSourceTitle, allowAffiliates, setAllowAffiliates, affiliateCommissionRate, setAffiliateCommissionRate, orderBumpId, setOrderBumpId, availableProducts, setAvailableProducts, formatOptions, bnccSubjects, filteredBnccSkills, handleOptimizeAll, handleNextStep, handlePrevStep, handleSaveDeliveryLink, handleSaveProduct, categoryOptions, educationOptions }} />;
 }
 
 export default function FullScreenProductWizardPage() {

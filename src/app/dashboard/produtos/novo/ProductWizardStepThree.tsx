@@ -5,7 +5,9 @@ import {
 CheckCircle2,
 FileText,
 Link as LinkIcon,
+Plus,
 ShieldCheck,
+Trash2,
 UploadCloud,
 User
 } from 'lucide-react';
@@ -16,7 +18,7 @@ import { isUploadedMaterial,normalizeDeliveryLink } from '@/lib/delivery-link';
 
 // The wizard owns state and persistence; this component only renders one visual step.
 export default function ProductWizardStepThree({ state }: { state: any }) {
-  const { editId, currentStep, savingLink, handleSaveDeliveryLink, preco, setPreco, precoOriginal, setPrecoOriginal, deliveryMethod, setDeliveryMethod, arquivoUrl, setArquivoUrl, arquivoNome, setArquivoNome, driveLinkDraft, setDriveLinkDraft, deliveryFiles, setDeliveryFiles, isFree, setIsFree, isPlr, setIsPlr, plrDescricao, setPlrDescricao, precoPlr, setPrecoPlr, plrLicenseUrl, setPlrLicenseUrl, plrDeliveryFiles, setPlrDeliveryFiles, plrDeliveryMethod, setPlrDeliveryMethod } = state;
+  const { editId, currentStep, savingLink, handleSaveDeliveryLink, preco, setPreco, precoOriginal, setPrecoOriginal, deliveryMethod, setDeliveryMethod, arquivoUrl, setArquivoUrl, setArquivoNome, setDriveLinkDraft, driveLinks, setDriveLinks, linksSavedConfirmed, setLinksSavedConfirmed, deliveryFiles, setDeliveryFiles, isFree, setIsFree, isPlr, setIsPlr, plrDescricao, setPlrDescricao, precoPlr, setPrecoPlr, plrLicenseUrl, setPlrLicenseUrl, plrDeliveryFiles, setPlrDeliveryFiles, plrDeliveryMethod, setPlrDeliveryMethod } = state;
   return <>
           {/* STEP 3: Preços e Entregáveis */}
           {currentStep === 3 && (
@@ -139,6 +141,7 @@ export default function ProductWizardStepThree({ state }: { state: any }) {
                         if (!isUploadedMaterial(arquivoUrl)) setArquivoUrl(null);
                         setDriveLinkDraft('');
                         setArquivoNome('');
+                        setLinksSavedConfirmed(null);
                       }}
                       className={`rounded-2xl border p-4 text-left transition-all ${
                         deliveryMethod === 'upload' ? 'border-blue-500 bg-blue-50 shadow-sm ring-1 ring-blue-200' : 'border-slate-200 bg-white hover:border-blue-300'
@@ -160,38 +163,126 @@ export default function ProductWizardStepThree({ state }: { state: any }) {
                       onChange={setDeliveryFiles}
                     />
                   ) : (
-                    <div className="bg-emerald-50/60 border border-emerald-200 p-4 rounded-2xl space-y-3">
-                      <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        <LinkIcon className="w-4 h-4 text-emerald-600" />
-                        Adicionar link do Drive
-                      </h4>
-                      <p className="text-xs font-medium text-slate-600">Cole um link público com permissão para qualquer pessoa com o link visualizar ou baixar.</p>
-                      <input
-                        type="text"
-                        value={arquivoNome}
-                        onChange={(e) => setArquivoNome(e.target.value)}
-                        placeholder="Nome do material (ex.: Apostila completa)"
-                        className="w-full px-4 py-3 bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl text-slate-900 text-sm font-medium focus:outline-none shadow-sm"
-                      />
-                      <input
-                        type="url"
-                        value={driveLinkDraft}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setDriveLinkDraft(raw);
-                          if (!raw.trim()) {
-                            setArquivoUrl(null);
-                          } else {
-                            try {
-                              setArquivoUrl(normalizeDeliveryLink(raw));
-                            } catch {}
-                          }
-                        }}
-                        placeholder="https://drive.google.com/... ou https://1drv.ms/..."
-                        className="w-full px-4 py-3 bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl text-slate-900 text-sm font-medium focus:outline-none shadow-sm"
-                      />
-                      <button type="button" disabled={savingLink} onClick={handleSaveDeliveryLink} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-emerald-600 px-5 text-sm font-black text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70"><LinkIcon className="h-4 w-4" /> {savingLink ? 'Salvando link...' : 'Salvar link'}</button>
-                      {arquivoUrl && deliveryMethod === 'link' && <p className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800">✓ {editId ? `Link salvo para entrega: ${arquivoNome || 'Material principal'}` : `Link pronto para entrega: ${arquivoNome || 'Material principal'} (conclua a etapa 4 para salvar no produto)`}</p>}
+                    <div className="bg-emerald-50/60 border border-emerald-200 p-4 rounded-2xl space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                          <LinkIcon className="w-4 h-4 text-emerald-600" />
+                          Adicionar links do Drive (até 4 links)
+                        </h4>
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                          {driveLinks.length}/4 links
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium text-slate-600">Cole links públicos com permissão para qualquer pessoa com o link visualizar ou baixar. Todos os links salvos serão entregues ao comprador.</p>
+
+                      <div className="space-y-3">
+                        {driveLinks.map((item: { name: string; url: string }, index: number) => (
+                          <div key={index} className="rounded-xl border border-emerald-200/80 bg-white/80 p-3 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-emerald-900">Link {index + 1}</span>
+                              {driveLinks.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = driveLinks.filter((_: { name: string; url: string }, i: number) => i !== index);
+                                    setDriveLinks(next);
+                                    setLinksSavedConfirmed(null);
+                                    if (next[0]) {
+                                      setArquivoNome(next[0].name);
+                                      setDriveLinkDraft(next[0].url);
+                                      try {
+                                        setArquivoUrl(next[0].url.trim() ? normalizeDeliveryLink(next[0].url) : null);
+                                      } catch {
+                                        setArquivoUrl(null);
+                                      }
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Remover
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              value={item.name}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const next = driveLinks.map((row: { name: string; url: string }, i: number) => i === index ? { ...row, name: val } : row);
+                                setDriveLinks(next);
+                                setLinksSavedConfirmed(null);
+                                if (index === 0) setArquivoNome(val);
+                              }}
+                              placeholder={index === 0 ? 'Nome do material (ex.: Apostila completa)' : `Nome do material ${index + 1} (ex.: Bônus / Gabarito)`}
+                              className="w-full px-4 py-2.5 bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl text-slate-900 text-sm font-medium focus:outline-none shadow-sm"
+                            />
+                            <input
+                              type="url"
+                              value={item.url}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const next = driveLinks.map((row: { name: string; url: string }, i: number) => i === index ? { ...row, url: raw } : row);
+                                setDriveLinks(next);
+                                setLinksSavedConfirmed(null);
+                                if (index === 0) {
+                                  setDriveLinkDraft(raw);
+                                  if (!raw.trim()) {
+                                    setArquivoUrl(null);
+                                  } else {
+                                    try {
+                                      setArquivoUrl(normalizeDeliveryLink(raw));
+                                    } catch {}
+                                  }
+                                }
+                              }}
+                              placeholder="https://drive.google.com/... ou https://1drv.ms/..."
+                              className="w-full px-4 py-2.5 bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl text-slate-900 text-sm font-medium focus:outline-none shadow-sm"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        {driveLinks.length < 4 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDriveLinks([...driveLinks, { name: '', url: '' }]);
+                              setLinksSavedConfirmed(null);
+                            }}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-700 shadow-sm transition-colors hover:bg-emerald-50"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Adicionar mais link
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={savingLink}
+                          onClick={handleSaveDeliveryLink}
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70"
+                        >
+                          <LinkIcon className="h-4 w-4" />
+                          {savingLink ? 'Salvando...' : driveLinks.length > 1 ? 'Salvar links' : 'Salvar link'}
+                        </button>
+                      </div>
+
+                      {linksSavedConfirmed && deliveryMethod === 'link' && (
+                        <div className="rounded-xl border border-emerald-300 bg-white p-3.5 text-xs text-emerald-900 shadow-sm space-y-1.5">
+                          <p className="font-black flex items-center gap-1.5 text-emerald-700">
+                            <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                            {linksSavedConfirmed.mode === 'saved'
+                              ? `${linksSavedConfirmed.count} ${linksSavedConfirmed.count === 1 ? 'link salvo no produto' : 'links salvos no produto'} e garantido(s) para entrega ao comprador:`
+                              : `${linksSavedConfirmed.count} ${linksSavedConfirmed.count === 1 ? 'link validado e salvo' : 'links validados e salvos'} no rascunho (finalize a etapa 4 para publicar):`}
+                          </p>
+                          <ul className="list-disc pl-5 space-y-0.5 font-semibold text-slate-700">
+                            {linksSavedConfirmed.names.map((name: string, idx: number) => (
+                              <li key={idx}>{name}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                       <p className="text-xs font-medium text-slate-600">Aceitamos links do Google Drive, OneDrive, Mega e Dropbox. Garanta a permissão “qualquer pessoa com o link”.</p>
                     </div>
                   )}
