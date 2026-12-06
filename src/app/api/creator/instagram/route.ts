@@ -11,8 +11,8 @@ export async function GET(request: Request) {
       db.from('creator_instagram_posts').select('id,target,status,media_id,error_message,created_at').eq('store_id', store.id).order('created_at', { ascending: false }).limit(15),
       readInstagramDailyQuota(store.id, user.id).catch(() => ({
         usedToday: 0,
-        dailyLimit: 1,
-        remainingToday: 1,
+        dailyLimit: 3,
+        remainingToday: 3,
         referralsCount: 0,
         referralGoal: 10,
         goalReached: false,

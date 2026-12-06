@@ -44,7 +44,7 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
         throw new InstagramInputError(
           quota.goalReached
             ? 'Você atingiu o limite diário de 10 postagens no Instagram da Educalizando. Tente novamente amanhã.'
-            : 'Você já atingiu o limite de 1 postagem por dia no Instagram da Educalizando. Indique 10 criadores para liberar até 10 postagens por dia (Story e Feed)!',
+            : 'Você já atingiu o limite de 3 postagens por dia no Instagram da Educalizando. Indique 10 criadores para liberar até 10 postagens por dia (Story e Feed)!',
           429
         );
       }

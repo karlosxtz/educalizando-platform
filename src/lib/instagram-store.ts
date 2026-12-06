@@ -113,7 +113,7 @@ export async function readInstagramDailyQuota(storeId: string, creatorId?: strin
   const usedToday = Number(postsResult.count || 0);
   const referralsCount = Number(referralsResult.count || 0);
   const goalReached = referralsCount >= INSTAGRAM_REFERRAL_GOAL;
-  const dailyLimit = goalReached ? 10 : 1;
+  const dailyLimit = goalReached ? 10 : 3;
   const remainingToday = Math.max(0, dailyLimit - usedToday);
 
   return {
