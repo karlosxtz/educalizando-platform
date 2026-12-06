@@ -25,7 +25,10 @@ function Instagram() {
 }
 export default function InstagramStudioView(p: Props) {
   const format = instagramDesignFormat(p.target, p.design);
-  const publishReady = p.hasArt && !p.generating && p.ready && !p.busy && (p.target !== 'story' || p.snapshot?.account?.account_type === 'BUSINESS');
+  const quota = p.snapshot?.quota;
+  const quotaExhausted = Boolean(quota && quota.remainingToday <= 0);
+  const publishReady = p.hasArt && !p.generating && p.ready && !p.busy && !quotaExhausted && (p.target !== 'story' || p.snapshot?.account?.account_type === 'BUSINESS');
+  const isSharedAccount = Boolean(p.snapshot?.account?.shared);
   return <div className="mx-auto max-w-7xl space-y-5 pb-12">
     <header className="relative overflow-hidden rounded-[28px] border border-fuchsia-200 bg-[linear-gradient(115deg,#fff7ed_0%,#fff1f5_45%,#f3e8ff_100%)] p-6 shadow-[0_12px_40px_-24px_rgba(192,38,211,0.45)] sm:p-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,#f59e0b,#ec4899,#9333ea)]" />
@@ -36,9 +39,38 @@ export default function InstagramStudioView(p: Props) {
       </div>
     </header>
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4" aria-label="Conexão do Instagram">
-      <div className="flex min-w-0 items-center gap-3"><span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-full ' + (p.connected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}><ShieldCheck className="h-4 w-4" /></span><div><h2 className="text-xs font-semibold text-slate-800">{p.connected ? '@' + p.snapshot?.account?.username : 'Conecte seu Instagram profissional'}</h2><p className="mt-1 text-[11px] text-slate-500">{p.connected ? 'Conexão privada da sua loja' : !p.snapshot?.configured || p.snapshot?.migrationRequired ? 'Você pode criar e baixar suas artes enquanto a publicação aguarda ativação.' : 'Autorize pelo Instagram e publique na sua própria conta.'}</p></div></div>
-      <details className="relative text-xs"><summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 px-3 font-semibold text-slate-600">Gerenciar conexão<ChevronDown className="h-3.5 w-3.5" /></summary><div className="absolute right-0 z-30 mt-2 w-72 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"><p className="text-[11px] leading-5 text-slate-500">{p.connected ? 'Autorização válida até ' + new Date(p.snapshot!.account!.expires_at).toLocaleDateString('pt-BR') + '.' : 'A senha fica no Instagram. Não informe sua senha à Educalizando.'}</p><button disabled={p.busy || !p.snapshot?.configured || p.snapshot.migrationRequired} onClick={p.onConnect} className={primary + ' w-full !min-h-10 !text-xs'}>{p.connected ? 'Reconectar Instagram' : 'Conectar Instagram'}</button>{p.snapshot?.account && <button onClick={p.onDisconnect} disabled={p.busy} className="min-h-10 w-full rounded-xl text-xs font-semibold text-rose-700">Desconectar desta loja</button>}<p className="text-[10px] leading-5 text-slate-400">Feed para contas profissionais. Stories exigem conta do tipo Empresa. Desconectar interrompe novos envios; uma publicação em andamento pode ser concluída.</p></div></details>
+      <div className="flex min-w-0 items-center gap-3"><span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-full ' + (p.connected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}><ShieldCheck className="h-4 w-4" /></span><div><h2 className="text-xs font-semibold text-slate-800">{p.connected ? (isSharedAccount ? `Instagram oficial da Educalizando (@${p.snapshot?.account?.username})` : '@' + p.snapshot?.account?.username) : 'Conecte seu Instagram profissional'}</h2><p className="mt-1 text-[11px] text-slate-500">{p.connected ? (isSharedAccount ? 'Módulo liberado! Você publica seus materiais diretamente no Instagram da Educalizando.' : 'Conexão privada da sua loja') : !p.snapshot?.configured || p.snapshot?.migrationRequired ? 'Você pode criar e baixar suas artes enquanto a publicação aguarda ativação.' : 'Autorize pelo Instagram e publique na sua própria conta.'}</p></div></div>
+      {isSharedAccount ? (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">Conectado à Educalizando</span>
+      ) : (
+        <details className="relative text-xs"><summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 px-3 font-semibold text-slate-600">Gerenciar conexão<ChevronDown className="h-3.5 w-3.5" /></summary><div className="absolute right-0 z-30 mt-2 w-72 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"><p className="text-[11px] leading-5 text-slate-500">{p.connected ? 'Autorização válida até ' + new Date(p.snapshot!.account!.expires_at).toLocaleDateString('pt-BR') + '.' : 'A senha fica no Instagram. Não informe sua senha à Educalizando.'}</p><button disabled={p.busy || !p.snapshot?.configured || p.snapshot.migrationRequired} onClick={p.onConnect} className={primary + ' w-full !min-h-10 !text-xs'}>{p.connected ? 'Reconectar Instagram' : 'Conectar Instagram'}</button>{p.snapshot?.account && <button onClick={p.onDisconnect} disabled={p.busy} className="min-h-10 w-full rounded-xl text-xs font-semibold text-rose-700">Desconectar desta loja</button>}<p className="text-[10px] leading-5 text-slate-400">Feed para contas profissionais. Stories exigem conta do tipo Empresa. Desconectar interrompe novos envios; uma publicação em andamento pode ser concluída.</p></div></details>
+      )}
     </section>
+    {quota && (
+      <section className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-fuchsia-50/80 px-5 py-4 flex flex-wrap items-center justify-between gap-4" aria-label="Limite diário e meta de indicações">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold text-slate-900">
+              Postagens hoje: {quota.usedToday} de {quota.dailyLimit}
+            </span>
+            <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${quota.remainingToday > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
+              {quota.remainingToday > 0 ? `${quota.remainingToday} disponível hoje (Story ou Feed)` : 'Limite diário atingido'}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-600">
+            {quota.goalReached
+              ? `Meta batida! Você indicou ${quota.referralsCount} criadores e liberou até 10 postagens por dia no Story e no Feed.`
+              : `Indique ${quota.referralGoal} criadores para liberar até 10 postagens por dia (Story e Feed). Progresso atual: ${quota.referralsCount}/${quota.referralGoal}.`}
+          </p>
+        </div>
+        {!quota.goalReached && (
+          <Link href="/dashboard/indicacoes" className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-violet-700 px-3.5 text-xs font-bold text-white shadow-sm hover:bg-violet-800">
+            Indicar criadores ({quota.referralsCount}/{quota.referralGoal})
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </section>
+    )}
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
       <section id="instagram-editor" className="min-w-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white">
         <div className="border-b border-slate-100 px-5 py-5 sm:px-6"><div className="flex items-center justify-between gap-3"><h2 className="text-sm font-bold text-slate-900">Monte sua publicação</h2><a href="#instagram-preview" className="inline-flex min-h-9 items-center text-[11px] font-semibold text-violet-700 xl:hidden">Ver prévia</a><span className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400"><span className="h-1.5 w-1.5 rounded-full bg-violet-500" />Prévia automática</span></div>
@@ -56,8 +88,8 @@ export default function InstagramStudioView(p: Props) {
             {p.generating && <div role="status" className="absolute inset-0 flex items-center justify-center"><span className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/90 px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur"><Loader2 className="h-3.5 w-3.5 animate-spin" />Atualizando prévia</span></div>}
           </div>
           <div className="space-y-3 p-4"><div className="grid grid-cols-[1fr_auto] gap-2">{p.preview && p.hasArt && !p.generating ? <a href={p.preview} download={'educalizando-' + p.target + '-' + (p.product?.slug || p.product?.id || 'material') + '.jpg'} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><Download className="h-4 w-4" />Baixar imagem</a> : <button disabled className="min-h-11 rounded-xl border border-slate-200 text-xs text-slate-300">Baixar imagem</button>}<button type="button" onClick={p.onGenerate} disabled={(!p.product?.capa_url && !p.imageUrl) || p.busy || p.generating} aria-label="Atualizar prévia" title="Atualizar prévia" className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-40"><RefreshCw className={'h-4 w-4 ' + (p.generating ? 'animate-spin' : '')} /></button></div>
-            <button disabled={!publishReady} onClick={() => p.onReview(true)} className={primary + ' w-full'}>Revisar e publicar<ArrowUpRight className="h-4 w-4" /></button>
-            <p className="text-center text-[10px] leading-5 text-slate-400">{p.connected ? 'Publicação em @' + p.snapshot?.account?.username + ' somente após sua confirmação.' : 'Você já pode baixar a arte. Conecte o Instagram para publicar.'}</p>
+            <button disabled={!publishReady} onClick={() => p.onReview(true)} className={primary + ' w-full'}>{quotaExhausted ? 'Limite diário atingido' : 'Revisar e publicar'}<ArrowUpRight className="h-4 w-4" /></button>
+            <p className="text-center text-[10px] leading-5 text-slate-400">{quotaExhausted ? (quota?.goalReached ? 'Você atingiu o limite de 10 postagens de hoje. Volte amanhã.' : 'Você já usou sua 1 postagem de hoje. Indique 10 criadores para liberar 10/dia!') : p.connected ? 'Publicação em @' + p.snapshot?.account?.username + ' somente após sua confirmação.' : 'Você já pode baixar a arte. Conecte o Instagram para publicar.'}</p>
             {p.review && <div className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50 p-4"><h3 className="text-sm font-bold text-slate-900">Tudo pronto para publicar?</h3><p className="text-xs leading-6 text-slate-600">Sua arte será publicada como <strong>{p.target === 'story' ? 'Story' : 'Feed'}</strong> em <strong>@{p.snapshot?.account?.username}</strong>. Confira a imagem e o destino antes de confirmar.</p><button onClick={p.onPublish} disabled={p.busy || !publishReady} className={primary + ' w-full !min-h-11 !rounded-xl !text-xs'}>Confirmar e publicar {p.target === 'story' ? 'Story' : 'no Feed'}</button><button onClick={() => p.onReview(false)} className="min-h-9 w-full text-xs font-semibold text-slate-500">Voltar e revisar</button></div>}
             {p.busy && p.progress && <p role="status" className="flex items-center gap-2 text-xs text-violet-700"><Loader2 className="h-4 w-4 animate-spin" />{p.progress}</p>}
           </div>

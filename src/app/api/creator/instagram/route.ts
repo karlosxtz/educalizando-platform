@@ -1,21 +1,36 @@
 import { supabaseAdmin as db } from '@/lib/supabase';
 import { instagramConfig, newInstagramState, instagramStateHash, instagramAuthorizationUrl, INSTAGRAM_STATE_COOKIE } from '@/lib/instagram-security';
-import { instagramContext, instagramJson, instagramFailure, instagramBody, InstagramInputError } from '@/lib/instagram-store';
+import { instagramContext, instagramJson, instagramFailure, instagramBody, InstagramInputError, readInstagramConnectionWithOrigin, readInstagramDailyQuota } from '@/lib/instagram-store';
 import { consumeRequestRateLimit, rateLimitResponse } from '@/lib/request-rate-limit';
 export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
-    const { store } = await instagramContext(request);
-    const [{ data: account, error }, { data: posts, error: postError }] = await Promise.all([
-      db.from('creator_instagram_connections').select('username,account_type,expires_at').eq('store_id', store.id).maybeSingle(),
+    const { user, store } = await instagramContext(request);
+    const [{ connection, shared }, postsResult, quota] = await Promise.all([
+      readInstagramConnectionWithOrigin(store.id),
       db.from('creator_instagram_posts').select('id,target,status,media_id,error_message,created_at').eq('store_id', store.id).order('created_at', { ascending: false }).limit(15),
+      readInstagramDailyQuota(store.id, user.id).catch(() => ({
+        usedToday: 0,
+        dailyLimit: 1,
+        remainingToday: 1,
+        referralsCount: 0,
+        referralGoal: 10,
+        goalReached: false,
+      })),
     ]);
-    if (error || postError) {
-      const code = (error || postError)?.code;
-      if (['42P01', 'PGRST205'].includes(code || '')) return instagramJson({ configured: !!instagramConfig(), migrationRequired: true, account: null, posts: [] });
-      throw error || postError;
+    if (postsResult.error) {
+      const code = postsResult.error?.code;
+      if (['42P01', 'PGRST205'].includes(code || '')) return instagramJson({ configured: !!instagramConfig(), migrationRequired: true, account: null, posts: [], quota });
+      throw postsResult.error;
     }
-    return instagramJson({ configured: !!instagramConfig(), migrationRequired: false, account: account ? { ...account, expired: Date.parse(account.expires_at) <= Date.now() } : null, posts: posts || [] });
+    const account = connection ? {
+      username: connection.username,
+      account_type: connection.account_type,
+      expires_at: connection.expires_at,
+      expired: Date.parse(connection.expires_at) <= Date.now(),
+      shared,
+    } : null;
+    return instagramJson({ configured: !!instagramConfig(), migrationRequired: false, account, posts: postsResult.data || [], quota });
   } catch (error) { return instagramFailure(error); }
 }
 export async function POST(request: Request) {

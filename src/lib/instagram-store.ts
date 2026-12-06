@@ -37,11 +37,93 @@ export async function instagramBody(request: Request): Promise<Record<string, un
   catch { throw new InstagramInputError('Solicitação inválida.'); }
 }
 export type InstagramConnection = { id: string; store_id: string; instagram_user_id: string; username: string; account_type: string; token_encrypted: string; expires_at: string; updated_at: string };
+export const INSTAGRAM_REFERRAL_GOAL = 10;
+
+async function readSharedInstagramConnection(): Promise<InstagramConnection | null> {
+  const { data, error } = await db
+    .from('creator_instagram_connections')
+    .select('*')
+    .gt('expires_at', new Date().toISOString())
+    .order('updated_at', { ascending: false })
+    .limit(10);
+  if (error) throw error;
+  const rows = (data || []) as InstagramConnection[];
+  if (!rows.length) return null;
+  return (
+    rows.find(row => row.username?.toLowerCase().includes('educalizando') && row.account_type === 'BUSINESS') ||
+    rows.find(row => row.username?.toLowerCase().includes('educalizando')) ||
+    rows.find(row => row.account_type === 'BUSINESS') ||
+    rows[0]
+  );
+}
+
+export async function readInstagramConnectionWithOrigin(storeId: string): Promise<{ connection: InstagramConnection | null; shared: boolean }> {
+  const { data: own, error } = await db.from('creator_instagram_connections').select('*').eq('store_id', storeId).maybeSingle();
+  if (error) throw error;
+  if (own && Date.parse(own.expires_at) > Date.now()) {
+    return { connection: own, shared: false };
+  }
+  const sharedConnection = await readSharedInstagramConnection();
+  if (sharedConnection) {
+    return { connection: sharedConnection, shared: sharedConnection.store_id !== storeId };
+  }
+  return { connection: own || null, shared: false };
+}
+
 export async function readInstagramConnection(storeId: string, id?: string): Promise<InstagramConnection | null> {
-  let query = db.from('creator_instagram_connections').select('*').eq('store_id', storeId);
-  if (id) query = query.eq('id', id);
-  const { data, error } = await query.maybeSingle(); if (error) throw error;
-  return data;
+  if (id) {
+    const { data: ownById, error } = await db.from('creator_instagram_connections').select('*').eq('store_id', storeId).eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (ownById) return ownById;
+    const { data: sharedById, error: sharedError } = await db.from('creator_instagram_connections').select('*').eq('id', id).maybeSingle();
+    if (sharedError) throw sharedError;
+    return sharedById;
+  }
+  const { connection } = await readInstagramConnectionWithOrigin(storeId);
+  return connection;
+}
+
+export async function readInstagramDailyQuota(storeId: string, creatorId?: string | null) {
+  let resolvedCreatorId = creatorId || null;
+  if (!resolvedCreatorId) {
+    const { data: storeRow } = await db.from('stores').select('creator_id').eq('id', storeId).maybeSingle();
+    resolvedCreatorId = storeRow?.creator_id || null;
+  }
+
+  const saoPauloDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const todayStartIso = new Date(`${saoPauloDate}T00:00:00-03:00`).toISOString();
+
+  const [postsResult, referralsResult] = await Promise.all([
+    db.from('creator_instagram_posts')
+      .select('id', { count: 'exact', head: true })
+      .eq('store_id', storeId)
+      .gte('created_at', todayStartIso)
+      .neq('status', 'failed'),
+    resolvedCreatorId
+      ? db.from('creator_referrals')
+          .select('id', { count: 'exact', head: true })
+          .eq('referrer_creator_id', resolvedCreatorId)
+          .eq('status', 'active')
+      : Promise.resolve({ count: 0, error: null }),
+  ]);
+
+  if (postsResult.error) throw postsResult.error;
+  if (referralsResult.error) throw referralsResult.error;
+
+  const usedToday = Number(postsResult.count || 0);
+  const referralsCount = Number(referralsResult.count || 0);
+  const goalReached = referralsCount >= INSTAGRAM_REFERRAL_GOAL;
+  const dailyLimit = goalReached ? 10 : 1;
+  const remainingToday = Math.max(0, dailyLimit - usedToday);
+
+  return {
+    usedToday,
+    dailyLimit,
+    remainingToday,
+    referralsCount,
+    referralGoal: INSTAGRAM_REFERRAL_GOAL,
+    goalReached,
+  };
 }
 export async function usableInstagramToken(connection: InstagramConnection) {
   if (!instagramConfig()) throw new InstagramInputError('A publicação direta ainda não foi ativada na Educalizando.', 503);

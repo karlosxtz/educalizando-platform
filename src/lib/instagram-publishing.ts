@@ -3,7 +3,7 @@ import { supabaseAdmin as db } from './supabase';
 import { createUploadUrl, headObject, resolveBucket, uploadCacheControl } from './object-storage';
 import { publicImageObjectUrl } from './public-image-url';
 import { isInstagramUuid, type InstagramTarget, type InstagramPostStatus } from './instagram-contract';
-import { InstagramInputError, readInstagramConnection, usableInstagramToken } from './instagram-store';
+import { InstagramInputError, readInstagramConnection, readInstagramDailyQuota, usableInstagramToken } from './instagram-store';
 import { createInstagramContainer, instagramContainerStatus, publishInstagramContainer } from './instagram-provider';
 import { instagramBrandedCaption } from './instagram-design';
 
@@ -38,6 +38,17 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
   let post: Post = previous;
   if (post && (post.product_id !== input.productId || post.target !== input.target || post.caption !== input.caption || post.image_size !== input.size || post.connection_id !== connection.id)) throw new InstagramInputError('Esta solicitação já foi usada. Gere uma nova arte.', 409);
   if (!post) {
+    if (typeof readInstagramDailyQuota === 'function') {
+      const quota = await readInstagramDailyQuota(storeId);
+      if (quota.remainingToday <= 0) {
+        throw new InstagramInputError(
+          quota.goalReached
+            ? 'Você atingiu o limite diário de 10 postagens no Instagram da Educalizando. Tente novamente amanhã.'
+            : 'Você já atingiu o limite de 1 postagem por dia no Instagram da Educalizando. Indique 10 criadores para liberar até 10 postagens por dia (Story e Feed)!',
+          429
+        );
+      }
+    }
     const { data, error: insertError } = await db.from('creator_instagram_posts').insert({ id: input.id, store_id: storeId, connection_id: connection.id, product_id: product.id, target: input.target, caption: input.caption, image_key: key, image_url: imageUrl, image_size: input.size }).select('*').single();
     if (insertError) {
       if (insertError.code === '23505') throw new InstagramInputError('Solicitação já recebida. Consulte o histórico antes de repetir.', 409);

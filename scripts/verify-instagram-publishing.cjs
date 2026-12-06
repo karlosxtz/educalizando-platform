@@ -212,7 +212,15 @@ async function main() {
     'next/link': { __esModule: true, default: ({ href, children }) => React.createElement('a', { href }, children) },
   }).default;
   const buttonHtml = renderToStaticMarkup(React.createElement(button, { productId, published: true }));
-  assert(buttonHtml.includes('/dashboard/instagram?produto=' + productId) && buttonHtml.includes('Criar Story ou Feed'));
+  assert(buttonHtml.includes('/dashboard/instagram?produto=' + productId) && buttonHtml.includes('Postar no Instagram da Educalizando'));
+  connection.account_type = 'BUSINESS';
+  const blockedByQuota = load('src/lib/instagram-publishing.ts', {
+    './supabase': { supabaseAdmin: db }, './instagram-contract': contract, './public-image-url': publicImage, './instagram-design': design,
+    './object-storage': { resolveBucket: () => 'public-images', createUploadUrl: async () => 'https://minio.test/upload', uploadCacheControl: () => 'public, max-age=31536000, immutable', headObject: async () => ({ ContentType: 'image/jpeg', ContentLength: 1234 }) },
+    './instagram-store': { InstagramInputError: InputError, readInstagramConnection: async () => connection, readInstagramDailyQuota: async () => ({ usedToday: 1, dailyLimit: 1, remainingToday: 0, referralsCount: 2, referralGoal: 10, goalReached: false }), usableInstagramToken: async () => 'test-token' },
+    './instagram-provider': { createInstagramContainer: async () => '987', instagramContainerStatus: async () => 'FINISHED', publishInstagramContainer: async () => '456' },
+  });
+  await assert.rejects(blockedByQuota.prepareInstagramPost('store-a', { ...payload, id: '66666666-6666-4666-8666-666666666666' }), /limite de 1 postagem por dia/);
   const draftHtml = renderToStaticMarkup(React.createElement(button, { productId, published: false }));
   assert(draftHtml.includes('disabled') && !draftHtml.includes('href='));
   const sql = fs.readFileSync('supabase/migrations/20261017210000_create_creator_instagram.sql', 'utf8');

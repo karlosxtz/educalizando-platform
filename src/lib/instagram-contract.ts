@@ -22,6 +22,14 @@ export function instagramProductCaption(product: Pick<Product, 'id' | 'slug' | '
   const excerpt = text.length > room ? text.slice(0, room).replace(/\s+\S*$/, '').trim() : text;
   return instagramBrandedCaption([product.titulo, excerpt, ending].filter(Boolean).join('\n\n'));
 }
-export type InstagramAccount = { username: string; account_type: string; expires_at: string; expired: boolean };
+export type InstagramDailyQuota = {
+  usedToday: number;
+  dailyLimit: number;
+  remainingToday: number;
+  referralsCount: number;
+  referralGoal: number;
+  goalReached: boolean;
+};
+export type InstagramAccount = { username: string; account_type: string; expires_at: string; expired: boolean; shared?: boolean };
 export type InstagramPost = { id: string; target: InstagramTarget; status: InstagramPostStatus; media_id: string | null; error_message: string | null; created_at: string };
-export type InstagramSnapshot = { configured: boolean; migrationRequired: boolean; account: InstagramAccount | null; posts: InstagramPost[] };
+export type InstagramSnapshot = { configured: boolean; migrationRequired: boolean; account: InstagramAccount | null; posts: InstagramPost[]; quota?: InstagramDailyQuota };
