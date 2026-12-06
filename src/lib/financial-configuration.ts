@@ -23,7 +23,7 @@ const UNSAFE_VALUE_PATTERN = /(placeholder|dummy|example|change[-_ ]?me|your[-_ 
 // A InfiniteTag é um identificador público da conta central (também aparece no
 // checkout hospedado), portanto pode existir como fallback controlado. Um valor
 // explícito no ambiente sempre tem prioridade e continua sendo validado.
-const PLATFORM_INFINITEPAY_HANDLE = 'carlos-eduardo-a4j';
+const PLATFORM_INFINITEPAY_HANDLE = 'alexia-amaral-dutra-';
 const CRYPTO_DERIVATION_CONTEXT = 'educalizando:financial-signatures:v1';
 
 function normalize(value: string | undefined): string {
