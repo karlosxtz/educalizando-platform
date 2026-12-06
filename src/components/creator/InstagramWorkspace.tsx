@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getCurrentCreatorStore, getProductsByStoreId } from '@/lib/store-service';
 import type { Product, Store } from '@/lib/types';
-import { instagramProductCaption, type InstagramTarget, type InstagramPost, type InstagramSnapshot } from '@/lib/instagram-contract';
+import { instagramProductCaption, normalizeInstagramHandle, type InstagramTarget, type InstagramPost, type InstagramSnapshot } from '@/lib/instagram-contract';
 import { instagramFetch } from '@/lib/instagram-client';
 import InstagramStudioView from '@/components/creator/InstagramStudioView';
 import { defaultInstagramDesign, savedInstagramDesign, instagramBrandedCaption } from '@/lib/instagram-design';
@@ -22,6 +22,7 @@ function InstagramWorkspace() {
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [progress, setProgress] = useState('');
   const [design, setDesign] = useState(defaultInstagramDesign()), [backgroundUrl, setBackgroundUrl] = useState(''), [logoUrl, setLogoUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [creatorHandle, setCreatorHandle] = useState('');
   const job = useRef<string | null>(null), alive = useRef(true), generation = useRef(0);
   const product = products.find(item => item.id === productId);
   const connected = !!snapshot?.account && !snapshot.account.expired;
@@ -35,6 +36,7 @@ function InstagramWorkspace() {
         if (!alive.current) return;
         const published = catalog.filter(item => ['publicado', 'ativo', 'published'].includes(item.status) && !item.excluido_em);
         setStore(current); setProducts(published); setSnapshot(status as InstagramSnapshot);
+        setCreatorHandle(normalizeInstagramHandle(current.instagram) ? '@' + normalizeInstagramHandle(current.instagram) : '');
         try { setDesign(savedInstagramDesign(JSON.parse(localStorage.getItem(`instagram-design:${current.id}`) || 'null'), current.cor_primaria)); }
         catch { setDesign(defaultInstagramDesign(current.cor_primaria)); }
         setProductId(requestedProduct ? published.find(item => item.id === requestedProduct)?.id || '' : published[0]?.id || '');
@@ -46,8 +48,8 @@ function InstagramWorkspace() {
   }, [requestedProduct, requestedFormat]);
   useEffect(() => {
     job.current = null; setArt(null); setReview(false); setGenerating(false); generation.current++;
-    if (product && store) setCaption(instagramProductCaption(product, store, { showPrice: design.showPrice }));
-  }, [product, store, target, design.showPrice]);
+    if (product && store) setCaption(instagramProductCaption(product, store, { showPrice: design.showPrice, creatorHandle }));
+  }, [product, store, target, design.showPrice, creatorHandle]);
   useEffect(() => { setDesign(previous => ({ ...previous, title: '', subtitle: '' })); setImageUrl(''); }, [productId]);
   useEffect(() => {
     if (art) setPreview(URL.createObjectURL(art));
@@ -60,17 +62,24 @@ function InstagramWorkspace() {
     const revision = ++generation.current; setGenerating(true); setError(''); setArt(null); setReview(false); job.current = null;
     try {
       const { createInstagramArtwork } = await import('@/lib/instagram-artwork');
-      const image = await createInstagramArtwork(product, store, target, { ...design, backgroundUrl, logoUrl, imageUrl });
+      const image = await createInstagramArtwork(product, store, target, { ...design, backgroundUrl, logoUrl, imageUrl, creatorHandle });
       if (image.size > 8000000) throw new Error('A arte ultrapassou 8 MB. Use uma capa menor e gere novamente.');
       if (alive.current && generation.current === revision) setArt(image);
     } catch (cause) { if (alive.current && generation.current === revision) setError(cause instanceof Error ? cause.message : 'Não foi possível criar a arte.'); }
     finally { if (alive.current && generation.current === revision) setGenerating(false); }
-  }, [product, store, target, design, backgroundUrl, logoUrl, imageUrl]);
+  }, [product, store, target, design, backgroundUrl, logoUrl, imageUrl, creatorHandle]);
   useEffect(() => {
     generation.current++; setArt(null); setReview(false); job.current = null;
     const timer = setTimeout(() => void generate(), 450);
     return () => { clearTimeout(timer); generation.current++; };
   }, [generate]);
+  const addHashtag = (tag: string) => {
+    const clean = tag.startsWith('#') ? tag : `#${tag}`;
+    if (new RegExp(`(?:^|\\s)${clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`, 'i').test(caption)) return;
+    setCaption(prev => [prev.trim(), clean].filter(Boolean).join(' '));
+    job.current = null;
+    setReview(false);
+  };
   const effectiveCaption = instagramBrandedCaption(caption);
   const saveStyle = () => {
     if (!store) return;
@@ -125,6 +134,7 @@ function InstagramWorkspace() {
     {error && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>}
     <InstagramStudioView store={store} products={products} product={product} productId={productId} onProduct={setProductId}
       target={target} onTarget={setTarget} design={design} onDesign={setDesign} onBackground={setBackgroundUrl} onLogo={setLogoUrl} onSaveStyle={saveStyle} imageUrl={imageUrl} onImage={setImageUrl}
+      creatorHandle={creatorHandle} onCreatorHandle={value => { setCreatorHandle(value); job.current = null; setReview(false); }} onAddHashtag={addHashtag}
       snapshot={snapshot} connected={connected} ready={!!ready} busy={busy} generating={generating} preview={preview} hasArt={!!art}
       caption={caption} effectiveCaption={effectiveCaption} onCaption={value => { setCaption(value); job.current = null; setReview(false); }}
       review={review} onReview={setReview} progress={progress} onGenerate={generate} onConnect={connect} onDisconnect={disconnect}

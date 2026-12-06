@@ -1,13 +1,13 @@
 'use client';
 import type { Product, Store } from './types';
 import type { InstagramTarget } from './instagram-contract';
-import { instagramProductLink } from './instagram-contract';
+import { instagramProductLink, normalizeInstagramHandle } from './instagram-contract';
 import { catalogImageUrl } from './catalog-image-url';
 import { defaultInstagramDesign, instagramDesignFormat, INSTAGRAM_BRAND, type InstagramDesign } from './instagram-design';
 
 type ArtworkProduct = Pick<Product, 'titulo' | 'capa_url' | 'preco' | 'is_free'> & Partial<Pick<Product, 'id' | 'slug'>>;
 type ArtworkStore = Pick<Store, 'nome_loja' | 'slug' | 'cor_primaria'> & { logo_url?: string | null };
-export type InstagramArtworkOptions = InstagramDesign & { backgroundUrl?: string; logoUrl?: string; imageUrl?: string };
+export type InstagramArtworkOptions = InstagramDesign & { backgroundUrl?: string; logoUrl?: string; imageUrl?: string; creatorHandle?: string | null };
 const images = new Map<string, Promise<HTMLImageElement>>();
 async function coverImage(url: string): Promise<HTMLImageElement> {
   const cached = images.get(url); if (cached) return cached;
@@ -90,8 +90,26 @@ export async function createInstagramArtwork(product: ArtworkProduct, store: Art
     context.filter = 'brightness(' + design.brightness + '%) saturate(' + design.saturation + '%)';
     drawFitted(context, cover, x, y, width, height, design.fit, design.imageZoom, design.imageX, design.imageY); context.restore();
   };
+  const cleanCreatorHandle = normalizeInstagramHandle(options?.creatorHandle);
   if (design.layout === 'image') {
     image(design.padding, design.padding, 1080 - 2 * design.padding, format.height - 2 * design.padding);
+    if (target === 'story' && cleanCreatorHandle) {
+      const badgeText = `Criado por @${cleanCreatorHandle}`;
+      context.save();
+      context.font = '700 28px Arial';
+      const badgeWidth = Math.min(920, context.measureText(badgeText).width + 64);
+      const badgeX = (1080 - badgeWidth) / 2;
+      const badgeY = format.height - 190;
+      context.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      context.beginPath();
+      context.roundRect(badgeX, badgeY, badgeWidth, 62, 31);
+      context.fill();
+      context.fillStyle = '#ffffff';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(badgeText, 540, badgeY + 32);
+      context.restore();
+    }
     return exportJpeg(canvas);
   }
   const ink = design.textColor;
@@ -108,7 +126,7 @@ export async function createInstagramArtwork(product: ArtworkProduct, store: Art
     gradient.addColorStop(0, 'rgba(0,0,0,' + dark * 0.65 + ')'); gradient.addColorStop(0.32, 'rgba(0,0,0,0)'); gradient.addColorStop(0.55, 'rgba(0,0,0,0.12)'); gradient.addColorStop(1, 'rgba(0,0,0,' + Math.min(0.95, dark + 0.25) + ')');
     context.fillStyle = gradient; context.fillRect(0, 0, 1080, format.height);
   }
-  if (design.showStore) contentY += text(store.nome_loja, top, 60, 28, showLogo ? 780 : 936) + 30;
+  if (design.showStore) contentY += text(cleanCreatorHandle ? `${store.nome_loja} · @${cleanCreatorHandle}` : store.nome_loja, top, 60, 28, showLogo ? 780 : 936) + 30;
   if (showLogo) {
     const logoSource = options?.logoUrl || catalogImageUrl(store.logo_url);
     if (logoSource) { context.save(); context.beginPath(); context.roundRect(902, top - 12, 106, 106, 18); context.clip(); context.fillStyle = '#ffffff'; context.fillRect(902, top - 12, 106, 106); drawFitted(context, await coverImage(logoSource), 910, top - 4, 90, 90, 'contain'); context.restore(); }

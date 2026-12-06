@@ -2,7 +2,7 @@ import 'server-only';
 import { supabaseAdmin as db } from './supabase';
 import { createUploadUrl, headObject, resolveBucket, uploadCacheControl } from './object-storage';
 import { publicImageObjectUrl } from './public-image-url';
-import { isInstagramUuid, type InstagramTarget, type InstagramPostStatus } from './instagram-contract';
+import { isInstagramUuid, normalizeInstagramHandle, type InstagramTarget, type InstagramPostStatus } from './instagram-contract';
 import { InstagramInputError, readInstagramConnection, readInstagramDailyQuota, usableInstagramToken } from './instagram-store';
 import { createInstagramContainer, instagramContainerStatus, publishInstagramContainer } from './instagram-provider';
 import { instagramBrandedCaption } from './instagram-design';
@@ -90,7 +90,16 @@ export async function advanceInstagramPost(storeId: string, id: string, publish:
     const claimed = await transition(post, 'creating');
     if (!claimed) return safeInstagramPost(await postById(storeId, id));
     try {
-      const container = await createInstagramContainer(connection.instagram_user_id, token, claimed.image_url, claimed.target, claimed.caption);
+      let creatorHandle: string | null = null;
+      if (claimed.target === 'feed') {
+        const mentionMatch = claimed.caption.match(/Criado por:\s*@([a-z0-9._]{1,30})/i);
+        creatorHandle = normalizeInstagramHandle(mentionMatch?.[1]);
+        if (!creatorHandle) {
+          const { data: storeRow } = await db.from('stores').select('instagram').eq('id', storeId).maybeSingle();
+          creatorHandle = normalizeInstagramHandle(storeRow?.instagram);
+        }
+      }
+      const container = await createInstagramContainer(connection.instagram_user_id, token, claimed.image_url, claimed.target, claimed.caption, creatorHandle);
       post = await transition(claimed, 'processing', { container_id: container }) || await postById(storeId, id);
     } catch {
       post = await transition(claimed, 'failed', { error_message: 'Não foi possível preparar a imagem no Instagram. Confira a conexão, as permissões e a arte antes de gerar outra publicação.' }) || await postById(storeId, id);

@@ -64,10 +64,27 @@ export async function refreshInstagramToken(token: string) {
   if (typeof result.access_token !== 'string' || typeof result.expires_in !== 'number') throw new InstagramProviderError(null);
   return { token: result.access_token, expiresAt: new Date(Date.now() + result.expires_in * 1000).toISOString() };
 }
-export async function createInstagramContainer(userId: string, token: string, imageUrl: string, target: InstagramTarget, caption: string) {
+export async function createInstagramContainer(userId: string, token: string, imageUrl: string, target: InstagramTarget, caption: string, creatorHandle?: string | null) {
   const body = new URLSearchParams({ image_url: imageUrl });
-  if (target === 'story') body.set('media_type', 'STORIES'); else body.set('caption', caption);
-  const result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
+  if (target === 'story') {
+    body.set('media_type', 'STORIES');
+  } else {
+    body.set('caption', caption);
+    if (creatorHandle) {
+      body.set('user_tags', JSON.stringify([{ username: creatorHandle, x: 0.5, y: 0.85 }]));
+    }
+  }
+  let result: Record<string, unknown>;
+  try {
+    result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
+  } catch (error) {
+    if (target === 'feed' && creatorHandle) {
+      const fallbackBody = new URLSearchParams({ image_url: imageUrl, caption });
+      result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fallbackBody });
+    } else {
+      throw error;
+    }
+  }
   if (typeof result.id !== 'string' || !/^\d+$/.test(result.id)) throw new InstagramProviderError(null);
   return result.id;
 }
