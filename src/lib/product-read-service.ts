@@ -233,7 +233,21 @@ export async function getProductById(productIdOrSlug: string): Promise<Product |
   if (typeof window !== 'undefined' && isUUID) {
     try {
       const targetId = isValidUUID(productIdOrSlug) ? productIdOrSlug : cleanId;
-      const response = await fetch(`/api/produtos?id=${encodeURIComponent(targetId)}`);
+      let token = '';
+      const rawSession = localStorage.getItem('educalizando_creator_session');
+      if (rawSession) {
+        try {
+          const sess = JSON.parse(rawSession);
+          if (sess?.access_token) token = sess.access_token;
+        } catch {}
+      }
+      const { data: authSession } = await supabase.auth.getSession();
+      if (authSession?.session?.access_token) {
+        token = authSession.session.access_token;
+      }
+      const response = await fetch(`/api/produtos?id=${encodeURIComponent(targetId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined
+      });
       if (response.ok) {
         const result = await response.json();
         const product = result.product;

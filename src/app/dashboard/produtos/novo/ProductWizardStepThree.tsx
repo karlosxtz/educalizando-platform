@@ -12,12 +12,11 @@ User
 
 import DeliveryFilesUpload from '@/components/dashboard/DeliveryFilesUpload';
 import { isUploadedMaterial,normalizeDeliveryLink } from '@/lib/delivery-link';
-import { toast } from 'sonner';
 
 
 // The wizard owns state and persistence; this component only renders one visual step.
 export default function ProductWizardStepThree({ state }: { state: any }) {
-  const { editId, currentStep, preco, setPreco, precoOriginal, setPrecoOriginal, deliveryMethod, setDeliveryMethod, arquivoUrl, setArquivoUrl, arquivoNome, setArquivoNome, driveLinkDraft, setDriveLinkDraft, deliveryFiles, setDeliveryFiles, isFree, setIsFree, isPlr, setIsPlr, plrDescricao, setPlrDescricao, precoPlr, setPrecoPlr, plrLicenseUrl, setPlrLicenseUrl, plrDeliveryFiles, setPlrDeliveryFiles, plrDeliveryMethod, setPlrDeliveryMethod } = state;
+  const { editId, currentStep, savingLink, handleSaveDeliveryLink, preco, setPreco, precoOriginal, setPrecoOriginal, deliveryMethod, setDeliveryMethod, arquivoUrl, setArquivoUrl, arquivoNome, setArquivoNome, driveLinkDraft, setDriveLinkDraft, deliveryFiles, setDeliveryFiles, isFree, setIsFree, isPlr, setIsPlr, plrDescricao, setPlrDescricao, precoPlr, setPrecoPlr, plrLicenseUrl, setPlrLicenseUrl, plrDeliveryFiles, setPlrDeliveryFiles, plrDeliveryMethod, setPlrDeliveryMethod } = state;
   return <>
           {/* STEP 3: Preços e Entregáveis */}
           {currentStep === 3 && (
@@ -191,16 +190,8 @@ export default function ProductWizardStepThree({ state }: { state: any }) {
                         placeholder="https://drive.google.com/... ou https://1drv.ms/..."
                         className="w-full px-4 py-3 bg-white border border-emerald-200 focus:border-emerald-600 rounded-xl text-slate-900 text-sm font-medium focus:outline-none shadow-sm"
                       />
-                      <button type="button" onClick={() => {
-                        let normalizedLink: string;
-                        if (!arquivoNome.trim()) setArquivoNome(state.titulo?.trim() || 'Material principal');
-                        try {
-                          normalizedLink = normalizeDeliveryLink(driveLinkDraft);
-                        } catch { toast.error('Informe um link válido iniciado por https://.'); return; }
-                        setArquivoUrl(normalizedLink);
-                        toast.success('Link de entrega salvo.');
-                      }} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-emerald-600 px-5 text-sm font-black text-white shadow-sm transition-colors hover:bg-emerald-700"><LinkIcon className="h-4 w-4" /> Salvar link</button>
-                      {arquivoUrl && deliveryMethod === 'link' && <p className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800">✓ Link salvo para entrega: {arquivoNome}</p>}
+                      <button type="button" disabled={savingLink} onClick={handleSaveDeliveryLink} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-emerald-600 px-5 text-sm font-black text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70"><LinkIcon className="h-4 w-4" /> {savingLink ? 'Salvando link...' : 'Salvar link'}</button>
+                      {arquivoUrl && deliveryMethod === 'link' && <p className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-800">✓ {editId ? `Link salvo para entrega: ${arquivoNome || 'Material principal'}` : `Link pronto para entrega: ${arquivoNome || 'Material principal'} (conclua a etapa 4 para salvar no produto)`}</p>}
                       <p className="text-xs font-medium text-slate-600">Aceitamos links do Google Drive, OneDrive, Mega e Dropbox. Garanta a permissão “qualquer pessoa com o link”.</p>
                     </div>
                   )}
