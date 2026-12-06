@@ -4,7 +4,8 @@ import { SITE_URL } from './seo';
 import { instagramBrandedCaption } from './instagram-design';
 
 export type InstagramTarget = 'story' | 'feed';
-export type InstagramPostStatus = 'awaiting_upload' | 'creating' | 'processing' | 'publishing' | 'published' | 'failed' | 'uncertain';
+export type InstagramMediaKind = 'image' | 'carousel' | 'reel';
+export type InstagramPostStatus = 'awaiting_upload' | 'scheduled' | 'creating' | 'processing' | 'publishing' | 'published' | 'failed' | 'uncertain';
 export const INSTAGRAM_FORMATS = {
   story: { width: 1080, height: 1920, label: 'Story · 9:16' },
   feed: { width: 1080, height: 1350, label: 'Feed · 4:5' },
@@ -72,5 +73,7 @@ export type InstagramDailyQuota = {
   goalReached: boolean;
 };
 export type InstagramAccount = { username: string; account_type: string; expires_at: string; expired: boolean; shared?: boolean };
-export type InstagramPost = { id: string; target: InstagramTarget; status: InstagramPostStatus; media_id: string | null; error_message: string | null; created_at: string };
+export type InstagramPost = { id: string; target: InstagramTarget; media_kind?: InstagramMediaKind; scheduled_for?: string | null; status: InstagramPostStatus; media_id: string | null; error_message: string | null; created_at: string };
+export type InstagramAutomation = { id: string; post_id: string | null; product_id: string | null; media_id: string | null; keyword: string; comment_reply: string; dm_message: string; active: boolean; triggers_count: number; created_at: string };
+export type InstagramMediaInsight = { mediaId: string; available: boolean; reach: number | null; likes: number; comments: number; saved: number | null; shares: number | null };
 export type InstagramSnapshot = { configured: boolean; migrationRequired: boolean; account: InstagramAccount | null; posts: InstagramPost[]; quota?: InstagramDailyQuota };

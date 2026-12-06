@@ -23,7 +23,7 @@ async function request(url: URL | string, init: RequestInit = {}): Promise<Recor
 }
 function graph(path: string) {
   const config = instagramConfig(); if (!config) throw new Error('Instagram ainda não configurado.');
-  if (!/^(?:me|[0-9]+)(?:\/(?:media|media_publish))?$/.test(path)) throw new Error('Recurso inválido.');
+  if (!/^(?:me|[0-9]+)(?:\/(?:media|media_publish|messages|replies|insights))?$/.test(path)) throw new Error('Recurso inválido.');
   return new URL(`https://graph.instagram.com/${config.version}/${path}`);
 }
 function singleInstagramResult(body: Record<string, unknown>): Record<string, unknown> {
@@ -87,6 +87,94 @@ export async function createInstagramContainer(userId: string, token: string, im
   }
   if (typeof result.id !== 'string' || !/^\d+$/.test(result.id)) throw new InstagramProviderError(null);
   return result.id;
+}
+export async function createInstagramCarouselItem(userId: string, token: string, imageUrl: string) {
+  const body = new URLSearchParams({ image_url: imageUrl, is_carousel_item: 'true' });
+  const result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
+  if (typeof result.id !== 'string' || !/^\d+$/.test(result.id)) throw new InstagramProviderError(null);
+  return result.id;
+}
+export async function createInstagramCarouselContainer(userId: string, token: string, childrenIds: string[], caption: string, creatorHandle?: string | null) {
+  const body = new URLSearchParams({
+    media_type: 'CAROUSEL',
+    children: childrenIds.join(','),
+    caption,
+  });
+  if (creatorHandle) {
+    body.set('user_tags', JSON.stringify([{ username: creatorHandle, x: 0.5, y: 0.85 }]));
+  }
+  let result: Record<string, unknown>;
+  try {
+    result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
+  } catch {
+    if (creatorHandle) {
+      const fallbackBody = new URLSearchParams({ media_type: 'CAROUSEL', children: childrenIds.join(','), caption });
+      result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fallbackBody });
+    } else {
+      throw new InstagramProviderError(null);
+    }
+  }
+  if (typeof result.id !== 'string' || !/^\d+$/.test(result.id)) throw new InstagramProviderError(null);
+  return result.id;
+}
+export async function createInstagramReelContainer(userId: string, token: string, videoUrl: string, caption: string) {
+  const body = new URLSearchParams({
+    media_type: 'REELS',
+    video_url: videoUrl,
+    caption,
+  });
+  const result = await request(graph(userId + '/media'), { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body });
+  if (typeof result.id !== 'string' || !/^\d+$/.test(result.id)) throw new InstagramProviderError(null);
+  return result.id;
+}
+export async function replyInstagramComment(commentId: string, message: string, token: string) {
+  if (!/^\d+$/.test(commentId)) throw new InstagramProviderError(null);
+  return request(graph(commentId + '/replies'), {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: message.slice(0, 1000) }),
+  });
+}
+export async function sendInstagramPrivateReply(userId: string, commentId: string, message: string, token: string) {
+  if (!/^\d+$/.test(commentId)) throw new InstagramProviderError(null);
+  return request(graph(userId + '/messages'), {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      recipient: { comment_id: commentId },
+      message: { text: message.slice(0, 1000) },
+    }),
+  });
+}
+export async function fetchInstagramMediaInsights(mediaId: string, token: string) {
+  if (!/^\d+$/.test(mediaId)) throw new InstagramProviderError(null);
+  try {
+    const insightsUrl = graph(mediaId + '/insights');
+    insightsUrl.searchParams.set('metric', 'reach,likes,comments,saved,shares');
+    const data = await request(insightsUrl, { headers: { Authorization: 'Bearer ' + token } });
+    const rows = Array.isArray(data.data) ? data.data as Array<{ name?: string; values?: Array<{ value?: number }> }> : [];
+    const byName = new Map(rows.map(row => [row.name, Number(row.values?.[0]?.value || 0)]));
+    return {
+      available: true,
+      reach: byName.get('reach') ?? 0,
+      likes: byName.get('likes') ?? 0,
+      comments: byName.get('comments') ?? 0,
+      saved: byName.get('saved') ?? 0,
+      shares: byName.get('shares') ?? 0,
+    };
+  } catch {
+    const basicUrl = graph(mediaId);
+    basicUrl.searchParams.set('fields', 'like_count,comments_count');
+    const basic = await request(basicUrl, { headers: { Authorization: 'Bearer ' + token } });
+    return {
+      available: true,
+      reach: null as number | null,
+      likes: Number(basic.like_count || 0),
+      comments: Number(basic.comments_count || 0),
+      saved: null as number | null,
+      shares: null as number | null,
+    };
+  }
 }
 export async function instagramContainerStatus(containerId: string, token: string) {
   const url = graph(containerId); url.searchParams.set('fields', 'status_code');

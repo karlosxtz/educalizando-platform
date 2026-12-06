@@ -5,6 +5,16 @@ import { SITE_URL } from './seo';
 export const INSTAGRAM_CALLBACK = SITE_URL + '/api/creator/instagram/callback';
 export const INSTAGRAM_STATE_COOKIE = '__Host-educalizando-instagram-state';
 export const INSTAGRAM_SCOPES = ['instagram_business_basic', 'instagram_business_content_publish'];
+export const INSTAGRAM_PRO_SCOPES = [
+  'instagram_business_basic',
+  'instagram_business_content_publish',
+  'instagram_business_manage_comments',
+  'instagram_business_manage_messages',
+  'instagram_business_manage_insights',
+];
+export function activeInstagramScopes() {
+  return process.env.INSTAGRAM_PRO_SCOPES_ENABLED === 'true' ? INSTAGRAM_PRO_SCOPES : INSTAGRAM_SCOPES;
+}
 export function instagramConfig() {
   if (process.env.INSTAGRAM_PUBLISHING_ENABLED !== 'true') return null;
   const id = process.env.INSTAGRAM_APP_ID?.trim();
@@ -22,7 +32,7 @@ export function validInstagramState(state: string | null, cookie: string | undef
 export function instagramAuthorizationUrl(state: string) {
   const config = instagramConfig(); if (!config) throw new Error('Instagram ainda não ativado na plataforma.');
   const url = new URL('https://www.instagram.com/oauth/authorize');
-  url.search = new URLSearchParams({ client_id: config.id, redirect_uri: INSTAGRAM_CALLBACK, response_type: 'code', scope: INSTAGRAM_SCOPES.join(','), state, enable_fb_login: '0', force_authentication: '1' }).toString();
+  url.search = new URLSearchParams({ client_id: config.id, redirect_uri: INSTAGRAM_CALLBACK, response_type: 'code', scope: activeInstagramScopes().join(','), state, enable_fb_login: '0', force_authentication: '1' }).toString();
   return url.href;
 }
 export function encryptInstagramToken(token: string, storeId: string) {

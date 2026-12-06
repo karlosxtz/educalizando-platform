@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     const { user, store } = await instagramContext(request);
     const [{ connection, shared }, postsResult, quota] = await Promise.all([
       readInstagramConnectionWithOrigin(store.id),
-      db.from('creator_instagram_posts').select('id,target,status,media_id,error_message,created_at').eq('store_id', store.id).order('created_at', { ascending: false }).limit(15),
+      db.from('creator_instagram_posts').select('id,target,media_kind,scheduled_for,status,media_id,error_message,created_at').eq('store_id', store.id).order('created_at', { ascending: false }).limit(15),
       readInstagramDailyQuota(store.id, user.id).catch(() => ({
         usedToday: 0,
         dailyLimit: 3,
@@ -18,7 +18,11 @@ export async function GET(request: Request) {
         goalReached: false,
       })),
     ]);
-    if (postsResult.error) {
+    let resolvedPosts = postsResult.data;
+    if (postsResult.error?.code === '42703') {
+      const legacy = await db.from('creator_instagram_posts').select('id,target,status,media_id,error_message,created_at').eq('store_id', store.id).order('created_at', { ascending: false }).limit(15);
+      resolvedPosts = (legacy.data || []).map(item => ({ ...item, media_kind: 'image', scheduled_for: null }));
+    } else if (postsResult.error) {
       const code = postsResult.error?.code;
       if (['42P01', 'PGRST205'].includes(code || '')) return instagramJson({ configured: !!instagramConfig(), migrationRequired: true, account: null, posts: [], quota });
       throw postsResult.error;
@@ -30,7 +34,7 @@ export async function GET(request: Request) {
       expired: Date.parse(connection.expires_at) <= Date.now(),
       shared,
     } : null;
-    return instagramJson({ configured: !!instagramConfig(), migrationRequired: false, account, posts: postsResult.data || [], quota });
+    return instagramJson({ configured: !!instagramConfig(), migrationRequired: false, account, posts: resolvedPosts || [], quota });
   } catch (error) { return instagramFailure(error); }
 }
 export async function POST(request: Request) {

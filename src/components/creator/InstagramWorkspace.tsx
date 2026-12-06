@@ -5,12 +5,13 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getCurrentCreatorStore, getProductsByStoreId } from '@/lib/store-service';
 import type { Product, Store } from '@/lib/types';
-import { instagramProductCaption, normalizeInstagramHandle, type InstagramTarget, type InstagramPost, type InstagramSnapshot } from '@/lib/instagram-contract';
+import { instagramProductCaption, normalizeInstagramHandle, type InstagramAutomation, type InstagramMediaInsight, type InstagramMediaKind, type InstagramTarget, type InstagramPost, type InstagramSnapshot } from '@/lib/instagram-contract';
 import { instagramFetch } from '@/lib/instagram-client';
 import InstagramStudioView from '@/components/creator/InstagramStudioView';
+import InstagramProPanel from '@/components/creator/InstagramProPanel';
 import { defaultInstagramDesign, savedInstagramDesign, instagramBrandedCaption } from '@/lib/instagram-design';
 
-const STATUS: Record<InstagramPost['status'], string> = { awaiting_upload: 'Aguardando a arte', creating: 'Preparando no Instagram', processing: 'Imagem em processamento', publishing: 'Enviando publicação', published: 'Publicado', failed: 'Não publicado', uncertain: 'Confirmação pendente — confira sua conta' };
+const STATUS: Record<InstagramPost['status'], string> = { awaiting_upload: 'Aguardando a arte', scheduled: 'Agendado na fila', creating: 'Preparando no Instagram', processing: 'Imagem em processamento', publishing: 'Enviando publicação', published: 'Publicado', failed: 'Não publicado', uncertain: 'Confirmação pendente — confira sua conta' };
 function InstagramWorkspace() {
   const query = useSearchParams();
   const requestedProduct = query.get('produto'), requestedFormat = query.get('formato');
@@ -23,6 +24,12 @@ function InstagramWorkspace() {
   const [design, setDesign] = useState(defaultInstagramDesign()), [backgroundUrl, setBackgroundUrl] = useState(''), [logoUrl, setLogoUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [creatorHandle, setCreatorHandle] = useState('');
+  const [mediaKind, setMediaKind] = useState<InstagramMediaKind>('image');
+  const [carouselBlobs, setCarouselBlobs] = useState<Blob[]>([]);
+  const [reelFile, setReelFile] = useState<File | null>(null);
+  const [scheduledFor, setScheduledFor] = useState('');
+  const [automations, setAutomations] = useState<InstagramAutomation[]>([]);
+  const [insights, setInsights] = useState<InstagramMediaInsight[]>([]);
   const job = useRef<string | null>(null), alive = useRef(true), generation = useRef(0);
   const product = products.find(item => item.id === productId);
   const connected = !!snapshot?.account && !snapshot.account.expired;
@@ -32,10 +39,15 @@ function InstagramWorkspace() {
     void (async () => {
       try {
         const current = await getCurrentCreatorStore();
-        const [catalog, status] = await Promise.all([getProductsByStoreId(current.id), instagramFetch('/api/creator/instagram')]);
+        const [catalog, status, autoRes] = await Promise.all([
+          getProductsByStoreId(current.id),
+          instagramFetch('/api/creator/instagram'),
+          instagramFetch('/api/creator/instagram/automations').catch(() => ({ automations: [] })),
+        ]);
         if (!alive.current) return;
         const published = catalog.filter(item => ['publicado', 'ativo', 'published'].includes(item.status) && !item.excluido_em);
         setStore(current); setProducts(published); setSnapshot(status as InstagramSnapshot);
+        setAutomations(Array.isArray(autoRes?.automations) ? autoRes.automations : []);
         setCreatorHandle(normalizeInstagramHandle(current.instagram) ? '@' + normalizeInstagramHandle(current.instagram) : '');
         try { setDesign(savedInstagramDesign(JSON.parse(localStorage.getItem(`instagram-design:${current.id}`) || 'null'), current.cor_primaria)); }
         catch { setDesign(defaultInstagramDesign(current.cor_primaria)); }
@@ -69,6 +81,26 @@ function InstagramWorkspace() {
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   useEffect(() => { setPreview(''); }, [productId, target]);
   const refresh = async () => { const status = await instagramFetch('/api/creator/instagram'); if (alive.current) setSnapshot(status as InstagramSnapshot); };
+  const refreshAutomations = async () => {
+    const res = await instagramFetch('/api/creator/instagram/automations').catch(() => ({ automations: [] }));
+    if (alive.current) setAutomations(Array.isArray(res?.automations) ? res.automations : []);
+  };
+  const refreshInsights = async () => {
+    const res = await instagramFetch('/api/creator/instagram/insights').catch(() => ({ insights: [] }));
+    if (alive.current) setInsights(Array.isArray(res?.insights) ? res.insights : []);
+  };
+  const runScheduled = async () => {
+    setBusy(true);
+    try {
+      const res = await instagramFetch('/api/creator/instagram/scheduled', { method: 'POST', body: JSON.stringify({}) });
+      toast.success(`${Number(res?.processed || 0)} publicação(ões) agendada(s) processada(s).`);
+      await refresh();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Não foi possível processar os agendamentos.');
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
   const generate = useCallback(async () => {
     if (!store || (!product && !imageUrl)) return;
     const revision = ++generation.current; setGenerating(true); setError(''); setArt(null); setReview(false); job.current = null;
@@ -113,6 +145,7 @@ function InstagramWorkspace() {
     for (let attempt = 0; attempt < 12 && alive.current; attempt++) {
       const data = await instagramFetch('/api/creator/instagram/posts' + (allowPublish ? '' : '?id=' + encodeURIComponent(id)), allowPublish ? { method: 'POST', body: JSON.stringify({ action: 'advance', id }) } : {});
       const post = data.post as InstagramPost; setProgress(STATUS[post.status]);
+      if (post.status === 'scheduled') { toast.success('Publicação agendada na fila com sucesso!'); break; }
       if (post.status === 'published') { toast.success(post.target === 'story' ? 'Story publicado no Instagram.' : 'Publicação enviada ao feed.'); break; }
       if (post.status === 'failed' || post.status === 'uncertain') { setError(post.error_message || STATUS[post.status]); break; }
       if (!allowPublish) break;
@@ -121,14 +154,44 @@ function InstagramWorkspace() {
     if (alive.current) await refresh();
   };
   const publish = async () => {
-    if (!art || (!product && !imageUrl) || !store || !ready || busy || generating) return;
-    setBusy(true); setError(''); setProgress('Enviando sua arte…'); setReview(false);
+    const effectiveMediaKind: InstagramMediaKind = target === 'story' ? 'image' : mediaKind;
+    const primaryBlob: Blob | null = effectiveMediaKind === 'reel' ? reelFile : art;
+    if (!primaryBlob || (!product && !imageUrl && effectiveMediaKind !== 'reel') || !store || !ready || busy || generating) return;
+    if (effectiveMediaKind === 'carousel' && carouselBlobs.length < 1) {
+      setError('Adicione pelo menos mais 1 foto extra para publicar um Carrossel (mínimo 2 fotos).');
+      return;
+    }
+    setBusy(true); setError(''); setProgress('Enviando sua mídia…'); setReview(false);
     try {
       job.current ||= crypto.randomUUID();
-      const data = await instagramFetch('/api/creator/instagram/posts', { method: 'POST', body: JSON.stringify({ action: 'prepare', id: job.current, productId: product?.id || null, expectedUpdatedAt: product?.updated_at || null, target, caption: effectiveCaption, size: art.size }) });
+      const data = await instagramFetch('/api/creator/instagram/posts', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'prepare',
+          id: job.current,
+          productId: product?.id || null,
+          expectedUpdatedAt: product?.updated_at || null,
+          target,
+          mediaKind: effectiveMediaKind,
+          extraCount: effectiveMediaKind === 'carousel' ? carouselBlobs.length : 0,
+          scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+          caption: effectiveCaption,
+          size: primaryBlob.size,
+        }),
+      });
       if (data.uploadUrl) {
-        const response = await fetch(data.uploadUrl, { method: 'PUT', headers: data.uploadHeaders, body: art, signal: AbortSignal.timeout(90000) });
-        if (!response.ok) throw new Error('O envio da sua arte não terminou. Confira sua conexão antes de retomar.');
+        const response = await fetch(data.uploadUrl, { method: 'PUT', headers: data.uploadHeaders, body: primaryBlob, signal: AbortSignal.timeout(120000) });
+        if (!response.ok) throw new Error('O envio da sua mídia não terminou. Confira sua conexão antes de retomar.');
+      }
+      if (effectiveMediaKind === 'carousel' && Array.isArray(data.extraUploads)) {
+        await Promise.all(
+          data.extraUploads.map(async (item: { uploadUrl: string }, idx: number) => {
+            const extraBlob = carouselBlobs[idx];
+            if (!extraBlob) return;
+            const res = await fetch(item.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: extraBlob, signal: AbortSignal.timeout(90000) });
+            if (!res.ok) throw new Error(`Falha ao enviar a foto ${idx + 2} do carrossel.`);
+          })
+        );
       }
       await follow(job.current!, true);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível confirmar a publicação. Consulte o histórico antes de repetir.'); await refresh().catch(() => {}); }
@@ -145,12 +208,28 @@ function InstagramWorkspace() {
     {query.get("conexao") && <p role="status" className="mb-4 rounded-xl bg-blue-50 p-4 text-sm text-blue-900">{query.get("conexao") === "conectada" ? "Conta conectada. Confira o perfil antes de publicar." : query.get("conexao") === "cancelada" ? "Conexão cancelada. Nenhuma publicação foi enviada." : "Não foi possível concluir a conexão. Abra uma nova autorização e tente novamente."}</p>}
     {error && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>}
     <InstagramStudioView store={store} products={products} product={product} productId={productId} onProduct={setProductId}
-      target={target} onTarget={setTarget} design={design} onDesign={setDesign} onBackground={setBackgroundUrl} onLogo={setLogoUrl} onSaveStyle={saveStyle} imageUrl={imageUrl} onImage={setImageUrl}
+      target={target} onTarget={nextTarget => { setTarget(nextTarget); if (nextTarget === 'story') setMediaKind('image'); }}
+      mediaKind={mediaKind} onMediaKind={setMediaKind} carouselBlobs={carouselBlobs} onCarouselBlobs={setCarouselBlobs}
+      reelFile={reelFile} onReelFile={setReelFile} scheduledFor={scheduledFor} onScheduledFor={setScheduledFor}
+      design={design} onDesign={setDesign} onBackground={setBackgroundUrl} onLogo={setLogoUrl} onSaveStyle={saveStyle} imageUrl={imageUrl} onImage={setImageUrl}
       creatorHandle={creatorHandle} onCreatorHandle={value => { setCreatorHandle(value); job.current = null; setReview(false); }} onAddHashtag={addHashtag}
-      snapshot={snapshot} connected={connected} ready={!!ready} busy={busy} generating={generating} preview={preview} hasArt={!!art}
+      snapshot={snapshot} connected={connected} ready={!!ready} busy={busy} generating={generating} preview={preview} hasArt={mediaKind === 'reel' && target === 'feed' ? !!reelFile : !!art}
       caption={caption} effectiveCaption={effectiveCaption} onCaption={value => { setCaption(value); job.current = null; setReview(false); }}
       review={review} onReview={setReview} progress={progress} onGenerate={generate} onConnect={connect} onDisconnect={disconnect}
       onPublish={publish} onCheckPost={checkPost} statusLabels={STATUS} />
+    <div className="mx-auto max-w-7xl pb-12">
+      <InstagramProPanel
+        store={store}
+        product={product}
+        posts={snapshot?.posts || []}
+        automations={automations}
+        insights={insights}
+        onRefreshAutomations={refreshAutomations}
+        onRefreshInsights={refreshInsights}
+        onRunScheduled={runScheduled}
+        busy={busy}
+      />
+    </div>
   </>;
 }
 export default function InstagramPage() { return <Suspense fallback={<div className="p-8 text-slate-500">Carregando estúdio…</div>}><InstagramWorkspace /></Suspense>; }

@@ -2,13 +2,13 @@ import 'server-only';
 import { supabaseAdmin as db } from './supabase';
 import { createUploadUrl, headObject, resolveBucket, uploadCacheControl } from './object-storage';
 import { publicImageObjectUrl } from './public-image-url';
-import { isInstagramUuid, normalizeInstagramHandle, type InstagramTarget, type InstagramPostStatus } from './instagram-contract';
+import { isInstagramUuid, normalizeInstagramHandle, type InstagramMediaKind, type InstagramTarget, type InstagramPostStatus } from './instagram-contract';
 import { InstagramInputError, readInstagramConnection, readInstagramDailyQuota, usableInstagramToken } from './instagram-store';
-import { createInstagramContainer, instagramContainerStatus, publishInstagramContainer } from './instagram-provider';
+import { createInstagramCarouselContainer, createInstagramCarouselItem, createInstagramContainer, createInstagramReelContainer, instagramContainerStatus, publishInstagramContainer } from './instagram-provider';
 import { instagramBrandedCaption } from './instagram-design';
 
-type Post = { id: string; store_id: string; connection_id: string | null; product_id: string | null; target: InstagramTarget; caption: string; image_key: string; image_url: string; image_size: number; status: InstagramPostStatus; container_id: string | null; media_id: string | null; error_message: string | null; updated_at: string };
-export const safeInstagramPost = (post: Post) => ({ id: post.id, target: post.target, status: post.status, media_id: post.media_id, error_message: post.error_message });
+type Post = { id: string; store_id: string; connection_id: string | null; product_id: string | null; target: InstagramTarget; media_kind?: InstagramMediaKind; extra_media_urls?: string[]; scheduled_for?: string | null; caption: string; image_key: string; image_url: string; image_size: number; status: InstagramPostStatus; container_id: string | null; media_id: string | null; error_message: string | null; updated_at: string };
+export const safeInstagramPost = (post: Post) => ({ id: post.id, target: post.target, media_kind: post.media_kind || 'image', scheduled_for: post.scheduled_for || null, status: post.status, media_id: post.media_id, error_message: post.error_message });
 async function postById(storeId: string, id: string): Promise<Post> {
   const { data, error } = await db.from('creator_instagram_posts').select('*').eq('id', id).eq('store_id', storeId).maybeSingle();
   if (error) throw error; if (!data) throw new InstagramInputError('Publicação não encontrada.', 404);
@@ -20,7 +20,14 @@ async function transition(post: Post, status: InstagramPostStatus, patch: Record
 }
 export async function prepareInstagramPost(storeId: string, input: Record<string, unknown>) {
   const hasProductId = input.productId !== null && input.productId !== undefined && input.productId !== '';
-  if (!isInstagramUuid(input.id) || (hasProductId && !isInstagramUuid(input.productId)) || !['story', 'feed'].includes(String(input.target)) || typeof input.caption !== 'string' || input.caption.length > 2200 || !Number.isInteger(input.size) || Number(input.size) < 1 || Number(input.size) > 8000000) throw new InstagramInputError('Confira o produto, o formato e a arte JPEG de até 8 MB.');
+  const mediaKind: InstagramMediaKind = input.mediaKind === 'carousel' || input.mediaKind === 'reel' ? input.mediaKind : 'image';
+  const maxBytes = mediaKind === 'reel' ? 50 * 1024 * 1024 : 8000000;
+  if (!isInstagramUuid(input.id) || (hasProductId && !isInstagramUuid(input.productId)) || !['story', 'feed'].includes(String(input.target)) || typeof input.caption !== 'string' || input.caption.length > 2200 || !Number.isInteger(input.size) || Number(input.size) < 1 || Number(input.size) > maxBytes) throw new InstagramInputError('Confira o produto, o formato e o arquivo enviado.');
+  if (mediaKind !== 'image' && input.target !== 'feed') throw new InstagramInputError('Carrossel e Reels devem ser publicados no Feed.');
+  const extraCount = mediaKind === 'carousel' && Number.isInteger(input.extraCount) ? Math.min(9, Math.max(0, Number(input.extraCount))) : 0;
+  const scheduledFor = typeof input.scheduledFor === 'string' && input.scheduledFor.trim() && Number.isFinite(Date.parse(input.scheduledFor)) && Date.parse(input.scheduledFor) > Date.now() + 60000
+    ? new Date(input.scheduledFor).toISOString()
+    : null;
   if (input.target === 'feed') {
     input = { ...input, caption: instagramBrandedCaption(input.caption) };
     if (String(input.caption).length > 2200) throw new InstagramInputError('Encurte a legenda para incluir a menção à Educalizando dentro de 2.200 caracteres.');
@@ -36,8 +43,13 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
     if ((product.updated_at || null) !== (input.expectedUpdatedAt || null)) throw new InstagramInputError('O produto foi atualizado. Recarregue os dados e gere a arte novamente.', 409);
     resolvedProductId = product.id;
   }
-  const bucket = resolveBucket('product-covers'), key = `uploads/${storeId}/instagram/${input.id}.jpg`;
+  const ext = mediaKind === 'reel' ? 'mp4' : 'jpg';
+  const bucket = resolveBucket(mediaKind === 'reel' ? 'product-files' : 'product-covers'), key = `uploads/${storeId}/instagram/${input.id}.${ext}`;
   const imageUrl = publicImageObjectUrl(bucket, key); if (!imageUrl) throw new InstagramInputError('O armazenamento das artes precisa ser configurado pela Educalizando.', 503);
+  const extraItems = Array.from({ length: extraCount }, (_, index) => {
+    const extraKey = `uploads/${storeId}/instagram/${input.id}-${index + 1}.jpg`;
+    return { key: extraKey, url: publicImageObjectUrl(bucket, extraKey) };
+  });
   const { data: previous, error: previousError } = await db.from('creator_instagram_posts').select('*').eq('id', input.id).eq('store_id', storeId).maybeSingle();
   if (previousError) throw previousError;
   let post: Post = previous;
@@ -54,7 +66,15 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
         );
       }
     }
-    const { data, error: insertError } = await db.from('creator_instagram_posts').insert({ id: input.id, store_id: storeId, connection_id: connection.id, product_id: resolvedProductId, target: input.target, caption: input.caption, image_key: key, image_url: imageUrl, image_size: input.size }).select('*').single();
+    const insertRow: Record<string, unknown> = { id: input.id, store_id: storeId, connection_id: connection.id, product_id: resolvedProductId, target: input.target, caption: input.caption, image_key: key, image_url: imageUrl, image_size: input.size };
+    if (mediaKind !== 'image') {
+      insertRow.media_kind = mediaKind;
+      insertRow.extra_media_urls = extraItems.map(item => item.url).filter(Boolean);
+    }
+    if (scheduledFor) {
+      insertRow.scheduled_for = scheduledFor;
+    }
+    const { data, error: insertError } = await db.from('creator_instagram_posts').insert(insertRow).select('*').single();
     if (insertError) {
       if (insertError.code === '23505') throw new InstagramInputError('Solicitação já recebida. Consulte o histórico antes de repetir.', 409);
       throw insertError;
@@ -62,7 +82,19 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
     post = data;
   }
   if (post.status !== 'awaiting_upload') return { post: safeInstagramPost(post) };
-  return { post: safeInstagramPost(post), uploadUrl: await createUploadUrl({ bucket, key: post.image_key, contentType: 'image/jpeg', size: post.image_size }), uploadHeaders: { 'Content-Type': 'image/jpeg', 'Cache-Control': uploadCacheControl(bucket) } };
+  const contentType = mediaKind === 'reel' ? 'video/mp4' : 'image/jpeg';
+  const extraUploads = extraItems.length
+    ? await Promise.all(extraItems.map(async item => ({
+        url: item.url,
+        uploadUrl: await createUploadUrl({ bucket, key: item.key, contentType: 'image/jpeg', size: post.image_size }),
+      })))
+    : undefined;
+  return {
+    post: safeInstagramPost(post),
+    uploadUrl: await createUploadUrl({ bucket, key: post.image_key, contentType, size: post.image_size }),
+    uploadHeaders: { 'Content-Type': contentType, 'Cache-Control': uploadCacheControl(bucket) },
+    ...(extraUploads ? { extraUploads } : {}),
+  };
 }
 /** No sleeps, automatic retries or duplicate publish calls after uncertain outcomes. */
 export async function advanceInstagramPost(storeId: string, id: string, publish: boolean) {
@@ -89,11 +121,26 @@ export async function advanceInstagramPost(storeId: string, id: string, publish:
     const { data: product, error: productError } = await db.from('products').select('id').eq('id', post.product_id).eq('store_id', storeId).in('status', ['publicado', 'ativo', 'published']).is('excluido_em', null).maybeSingle();
     if (productError) throw productError; if (!product) throw new InstagramInputError('O produto não está mais publicado nesta loja.', 409);
   }
-  if (post.status === 'awaiting_upload') {
-    let object;
-    try { object = await headObject(resolveBucket('product-covers'), post.image_key); }
-    catch { throw new InstagramInputError('O envio da arte ainda não terminou. Aguarde e tente concluir novamente.', 409); }
-    if (object.ContentType !== 'image/jpeg' || object.ContentLength !== post.image_size) throw new InstagramInputError('A arte enviada não corresponde ao JPEG preparado. Gere novamente.');
+  if (post.status === 'scheduled') {
+    if (post.scheduled_for && Date.parse(post.scheduled_for) > Date.now()) {
+      return safeInstagramPost(post);
+    }
+  }
+  if (post.status === 'awaiting_upload' || post.status === 'scheduled') {
+    if (post.status === 'awaiting_upload' && post.scheduled_for && Date.parse(post.scheduled_for) > Date.now() && !publish) {
+      return safeInstagramPost(post);
+    }
+    if (post.status === 'awaiting_upload' && post.scheduled_for && Date.parse(post.scheduled_for) > Date.now() && publish) {
+      const scheduled = await transition(post, 'scheduled');
+      return safeInstagramPost(scheduled || await postById(storeId, id));
+    }
+    const kind = post.media_kind || 'image';
+    if (kind === 'image') {
+      let object;
+      try { object = await headObject(resolveBucket('product-covers'), post.image_key); }
+      catch { throw new InstagramInputError('O envio da arte ainda não terminou. Aguarde e tente concluir novamente.', 409); }
+      if (object.ContentType !== 'image/jpeg' || object.ContentLength !== post.image_size) throw new InstagramInputError('A arte enviada não corresponde ao JPEG preparado. Gere novamente.');
+    }
     const claimed = await transition(post, 'creating');
     if (!claimed) return safeInstagramPost(await postById(storeId, id));
     try {
@@ -106,10 +153,19 @@ export async function advanceInstagramPost(storeId: string, id: string, publish:
           creatorHandle = normalizeInstagramHandle(storeRow?.instagram);
         }
       }
-      const container = await createInstagramContainer(connection.instagram_user_id, token, claimed.image_url, claimed.target, claimed.caption, creatorHandle);
+      let container: string;
+      if (kind === 'carousel') {
+        const urls = [claimed.image_url, ...(Array.isArray(claimed.extra_media_urls) ? claimed.extra_media_urls : [])].filter(Boolean);
+        const childIds = await Promise.all(urls.map(url => createInstagramCarouselItem(connection.instagram_user_id, token, url)));
+        container = await createInstagramCarouselContainer(connection.instagram_user_id, token, childIds, claimed.caption, creatorHandle);
+      } else if (kind === 'reel') {
+        container = await createInstagramReelContainer(connection.instagram_user_id, token, claimed.image_url, claimed.caption);
+      } else {
+        container = await createInstagramContainer(connection.instagram_user_id, token, claimed.image_url, claimed.target, claimed.caption, creatorHandle);
+      }
       post = await transition(claimed, 'processing', { container_id: container }) || await postById(storeId, id);
     } catch {
-      post = await transition(claimed, 'failed', { error_message: 'Não foi possível preparar a imagem no Instagram. Confira a conexão, as permissões e a arte antes de gerar outra publicação.' }) || await postById(storeId, id);
+      post = await transition(claimed, 'failed', { error_message: 'Não foi possível preparar a publicação no Instagram. Confira a conexão, as permissões e a mídia antes de gerar outra publicação.' }) || await postById(storeId, id);
     }
     return safeInstagramPost(post);
   }

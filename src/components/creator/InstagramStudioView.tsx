@@ -3,14 +3,19 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Flame, Check, CheckCircle2, ChevronDown, Download, ImagePlus, Loader2, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Product, Store } from '@/lib/types';
-import { instagramProductLink, type InstagramTarget, type InstagramPost, type InstagramSnapshot } from '@/lib/instagram-contract';
+import { instagramProductLink, type InstagramMediaKind, type InstagramTarget, type InstagramPost, type InstagramSnapshot } from '@/lib/instagram-contract';
 import { instagramDesignFormat, type InstagramDesign } from '@/lib/instagram-design';
 import { catalogThumbnailUrl } from '@/lib/catalog-image-url';
 import InstagramDesignEditor from './InstagramDesignEditor';
 
 type Props = {
   store: Store | null; products: Product[]; product?: Product; productId: string; onProduct: (value: string) => void;
-  target: InstagramTarget; onTarget: (value: InstagramTarget) => void; design: InstagramDesign; onDesign: (value: InstagramDesign) => void;
+  target: InstagramTarget; onTarget: (value: InstagramTarget) => void;
+  mediaKind: InstagramMediaKind; onMediaKind: (value: InstagramMediaKind) => void;
+  carouselBlobs: Blob[]; onCarouselBlobs: (blobs: Blob[]) => void;
+  reelFile: File | null; onReelFile: (file: File | null) => void;
+  scheduledFor: string; onScheduledFor: (value: string) => void;
+  design: InstagramDesign; onDesign: (value: InstagramDesign) => void;
   onBackground: (url: string) => void; onLogo: (url: string) => void; onSaveStyle: () => void;
   imageUrl: string; onImage: (url: string) => void;
   creatorHandle: string; onCreatorHandle: (value: string) => void; onAddHashtag: (tag: string) => void;
@@ -129,6 +134,97 @@ export default function InstagramStudioView(p: Props) {
             </span>
           </label>
           <fieldset disabled={p.busy} className="mt-4"><legend className="sr-only">Onde você quer publicar?</legend><div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5">{(['story', 'feed'] as const).map(target => <label key={target} className={'flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-bold transition ' + (p.target === target ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/50' : 'text-slate-500 hover:text-slate-900')}><input type="radio" name="instagram-format" className="sr-only" checked={p.target === target} onChange={() => p.onTarget(target)} /><span className={'block rounded-sm border-2 ' + (target === 'story' ? 'h-4 w-2.5' : 'h-3.5 w-3')} />{target === 'story' ? 'Story · 9:16' : p.design.square ? 'Feed · 1:1' : 'Feed · 4:5'}{p.target === target && <Check className="h-3.5 w-3.5 text-violet-600" />}</label>)}</div></fieldset>
+          {p.target === 'feed' && (
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  ['image', 'Imagem única'],
+                  ['carousel', 'Carrossel (até 10)'],
+                  ['reel', 'Reels (Vídeo)'],
+                ] as const).map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    disabled={p.busy}
+                    onClick={() => p.onMediaKind(kind)}
+                    className={`min-h-10 rounded-xl border px-2 text-xs font-bold transition ${
+                      p.mediaKind === kind
+                        ? 'border-violet-500 bg-violet-50 text-violet-900'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {p.mediaKind === 'carousel' && (
+                <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3 space-y-2 text-xs">
+                  <p className="font-bold text-violet-900">Fotos extras do Carrossel ({p.carouselBlobs.length}/9 além da capa)</p>
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-white px-3 font-bold text-violet-700 border border-violet-200">
+                    Adicionar fotos ao Carrossel
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []).slice(0, 9 - p.carouselBlobs.length);
+                        const converted: Blob[] = [];
+                        for (const file of files) {
+                          if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8000000) continue;
+                          const bitmap = await createImageBitmap(file);
+                          const canvas = document.createElement('canvas');
+                          canvas.width = bitmap.width;
+                          canvas.height = bitmap.height;
+                          const ctx = canvas.getContext('2d');
+                          ctx?.drawImage(bitmap, 0, 0);
+                          bitmap.close();
+                          const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+                          if (blob) converted.push(blob);
+                        }
+                        if (converted.length) p.onCarouselBlobs([...p.carouselBlobs, ...converted].slice(0, 9));
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {p.carouselBlobs.length > 0 && (
+                    <button type="button" onClick={() => p.onCarouselBlobs([])} className="ml-2 text-[11px] font-semibold text-rose-600">Limpar extras</button>
+                  )}
+                </div>
+              )}
+              {p.mediaKind === 'reel' && (
+                <div className="rounded-xl border border-fuchsia-200 bg-fuchsia-50/60 p-3 space-y-2 text-xs">
+                  <p className="font-bold text-fuchsia-900">Vídeo do Reel (MP4/MOV até 50 MB)</p>
+                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-white px-3 font-bold text-fuchsia-700 border border-fuchsia-200">
+                    {p.reelFile ? `Selecionado: ${p.reelFile.name}` : 'Escolher vídeo MP4'}
+                    <input
+                      type="file"
+                      accept="video/mp4,video/quicktime"
+                      className="sr-only"
+                      onChange={e => {
+                        const file = e.target.files?.[0] || null;
+                        if (file && file.size > 50 * 1024 * 1024) {
+                          toast.error('O vídeo deve ter no máximo 50 MB.');
+                          return;
+                        }
+                        p.onReelFile(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+          <label className="mt-3 block text-[11px] font-semibold text-slate-500">
+            Agendar publicação (opcional — deixe em branco para publicar agora)
+            <input
+              type="datetime-local"
+              disabled={p.busy}
+              value={p.scheduledFor}
+              onChange={e => p.onScheduledFor(e.target.value)}
+              className="mt-1.5 min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 outline-none focus:border-violet-400"
+            />
+          </label>
         </div>
         <div className="p-5 sm:p-6"><InstagramDesignEditor value={p.design} onChange={p.onDesign} productTitle={p.product?.titulo || ''} storeColor={p.store?.cor_primaria || '#172033'} thumbnail={p.imageUrl || catalogThumbnailUrl(p.product?.capa_url)} onImage={p.onImage} target={p.target} onBackground={p.onBackground} onLogo={p.onLogo} onSave={p.onSaveStyle} disabled={p.busy} /></div>
         <details open={p.target === 'feed'} className="border-t border-slate-100 px-5 py-5 sm:px-6"><summary className="flex min-h-8 cursor-pointer list-none items-center justify-between text-xs font-bold text-slate-800">Legenda, marcação e hashtags<span className="flex items-center gap-2 text-[10px] font-normal text-slate-400">{p.effectiveCaption.length}/2200<ChevronDown className="h-4 w-4" /></span></summary><label className="mt-4 block text-xs text-slate-500">{p.target === 'feed' ? 'Legenda e hashtags do feed (enviado na publicação)' : 'Texto de apoio (a API do Instagram não envia legenda no Story)'}<textarea disabled={p.busy} maxLength={2150} value={p.caption} onChange={e => p.onCaption(e.target.value)} rows={8} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/40 p-3 text-sm leading-6 text-slate-700 outline-none focus:border-violet-400" /></label>{p.target === 'feed' && <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="text-[10px] font-semibold text-slate-500 mr-1">Adicionar hashtag:</span>{['#EducacaoInfantil', '#Alfabetizacao', '#AtividadesPedagogicas', '#MaterialDidatico', '#BNCC', '#Professores'].map(tag => <button key={tag} type="button" disabled={p.busy} onClick={() => p.onAddHashtag(tag)} className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[10px] font-bold text-violet-800 hover:bg-violet-100">+ {tag}</button>)}</div>}<p className="mt-2 text-[10px] leading-5 text-slate-400">Menção @educalizando_brasil incluída na legenda do feed, mesmo no modelo Somente imagem. Revise informações e textos antes de publicar.</p><details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer font-semibold">Links e marcações: como funciona</summary><p className="mt-2 text-[11px] leading-6">No Feed, a legenda aceita hashtags, @criador e também enviamos a marcação na foto. No Story, a API da Meta aceita somente a imagem (por isso o @criador vai impresso na arte).</p></details></details>
