@@ -63,11 +63,11 @@ function exportJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 /** Rendering stays on the device; only approved JPEGs use the existing direct upload. */
-export async function createInstagramArtwork(product: ArtworkProduct, store: ArtworkStore, target: InstagramTarget, options?: InstagramArtworkOptions): Promise<Blob> {
+export async function createInstagramArtwork(product: ArtworkProduct | null | undefined, store: ArtworkStore, target: InstagramTarget, options?: InstagramArtworkOptions): Promise<Blob> {
   const design = { ...defaultInstagramDesign(), ...options };
   if (design.background === 'photo' && !options?.backgroundUrl) throw new Error('Escolha a imagem de fundo ou selecione outro tipo de fundo.');
-  if (design.layout !== 'image' && design.showPrice && !product.is_free && (!Number.isFinite(Number(product.preco)) || Number(product.preco) < 0)) throw new Error('Confira o preço no cadastro do produto antes de criar a arte.');
-  const source = options?.imageUrl || catalogImageUrl(product.capa_url); if (!source) throw new Error('Adicione a capa do produto ou escolha uma imagem para esta divulgação.');
+  if (product && design.layout !== 'image' && design.showPrice && !product.is_free && (!Number.isFinite(Number(product.preco)) || Number(product.preco) < 0)) throw new Error('Confira o preço no cadastro do produto antes de criar a arte.');
+  const source = options?.imageUrl || (product ? catalogImageUrl(product.capa_url) : null); if (!source) throw new Error('Adicione a capa do produto ou envie uma nova imagem para esta publicação.');
   const cover = await coverImage(source);
   const canvas = document.createElement('canvas'), format = instagramDesignFormat(target, design);
   canvas.width = format.width; canvas.height = format.height;
@@ -143,25 +143,25 @@ export async function createInstagramArtwork(product: ArtworkProduct, store: Art
   const footerY = bottom - footerHeight;
   const titleMaxHeight = target === 'story' ? 230 : design.square ? 160 : 200;
   if (immersive && design.textPlacement === 'bottom') {
-    const titleHeight = design.showTitle ? fitted(context, design.title || product.titulo, edge, 0, 936, titleMaxHeight, design.titleSize, textColor, design.font, design.align, false) : 0;
+    const titleHeight = design.showTitle ? fitted(context, design.title || product?.titulo || store.nome_loja, edge, 0, 936, titleMaxHeight, design.titleSize, textColor, design.font, design.align, false) : 0;
     contentY = footerY - (titleHeight ? titleHeight + 28 : 0);
   }
-  if (design.showTitle) contentY += text(design.title || product.titulo, contentY, titleMaxHeight, design.titleSize) + 32;
+  if (design.showTitle) contentY += text(design.title || product?.titulo || store.nome_loja, contentY, titleMaxHeight, design.titleSize) + 32;
   if (!immersive) {
     const frameY = contentY, frameBottom = footerHeight ? footerY - 36 : bottom;
     const frameX = Math.max(24, design.padding);
     image(frameX, frameY, 1080 - 2 * frameX, Math.max(160, frameBottom - frameY));
   }
-  const price = product.is_free || Number(product.preco) === 0 ? 'Gratuito' : Number(product.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const footerWidth = design.showQr ? 660 : 936;
+  const price = !product ? '' : product.is_free || Number(product.preco) === 0 ? 'Gratuito' : Number(product.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const footerWidth = design.showQr && product?.id ? 660 : 936;
   let footerLine = footerY;
-  if (design.showPrice) { text(price, footerLine, 76, 56, footerWidth); footerLine += 84; }
+  if (design.showPrice && price) { text(price, footerLine, 76, 56, footerWidth); footerLine += 84; }
   if (design.subtitle) { text(design.subtitle, footerLine, 68, 30, footerWidth); footerLine += 76; }
   if (design.showCta && design.cta) { text(design.cta, footerLine, 64, 30, footerWidth); footerLine += 72; }
   if (design.showLink) { text('www.educalizando.com.br/loja/' + store.slug, footerLine, 42, 22, footerWidth); footerLine += 50; }
   if (design.showBrand) text(INSTAGRAM_BRAND, footerLine, 36, 22, footerWidth);
   if (design.showQr) {
-    if (!product.id) throw new Error('Selecione um produto para criar o QR code.');
+    if (!product?.id) throw new Error('Selecione um produto para criar o QR code.');
     const QRCode = await import('qrcode');
     const qr = await QRCode.toDataURL(instagramProductLink(store, { id: product.id, slug: product.slug }), { width: 210, margin: 2, errorCorrectionLevel: 'M' });
     context.drawImage(await coverImage(qr), 798, footerY, 210, 210);

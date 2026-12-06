@@ -48,8 +48,20 @@ function InstagramWorkspace() {
   }, [requestedProduct, requestedFormat]);
   useEffect(() => {
     job.current = null; setArt(null); setReview(false); setGenerating(false); generation.current++;
-    if (product && store) setCaption(instagramProductCaption(product, store, { showPrice: design.showPrice, creatorHandle }));
-  }, [product, store, target, design.showPrice, creatorHandle]);
+    if (!store) return;
+    if (product) {
+      setCaption(instagramProductCaption(product, store, { showPrice: design.showPrice, creatorHandle }));
+    } else if (imageUrl) {
+      const cleanHandle = normalizeInstagramHandle(creatorHandle);
+      const lines = [
+        cleanHandle ? `Criado por: @${cleanHandle}` : '',
+        `Conheça nossa loja: https://www.educalizando.com.br/loja/${encodeURIComponent(store.slug)}`,
+        '#Educalizando #EducacaoInfantil #AtividadesPedagogicas #MaterialDidatico',
+        '@educalizando_brasil',
+      ].filter(Boolean);
+      setCaption(lines.join('\n\n'));
+    }
+  }, [product, store, target, design.showPrice, creatorHandle, imageUrl]);
   useEffect(() => { setDesign(previous => ({ ...previous, title: '', subtitle: '' })); setImageUrl(''); }, [productId]);
   useEffect(() => {
     if (art) setPreview(URL.createObjectURL(art));
@@ -58,11 +70,11 @@ function InstagramWorkspace() {
   useEffect(() => { setPreview(''); }, [productId, target]);
   const refresh = async () => { const status = await instagramFetch('/api/creator/instagram'); if (alive.current) setSnapshot(status as InstagramSnapshot); };
   const generate = useCallback(async () => {
-    if (!product || !store) return;
+    if (!store || (!product && !imageUrl)) return;
     const revision = ++generation.current; setGenerating(true); setError(''); setArt(null); setReview(false); job.current = null;
     try {
       const { createInstagramArtwork } = await import('@/lib/instagram-artwork');
-      const image = await createInstagramArtwork(product, store, target, { ...design, backgroundUrl, logoUrl, imageUrl, creatorHandle });
+      const image = await createInstagramArtwork(product || null, store, target, { ...design, backgroundUrl, logoUrl, imageUrl, creatorHandle });
       if (image.size > 8000000) throw new Error('A arte ultrapassou 8 MB. Use uma capa menor e gere novamente.');
       if (alive.current && generation.current === revision) setArt(image);
     } catch (cause) { if (alive.current && generation.current === revision) setError(cause instanceof Error ? cause.message : 'Não foi possível criar a arte.'); }
@@ -109,11 +121,11 @@ function InstagramWorkspace() {
     if (alive.current) await refresh();
   };
   const publish = async () => {
-    if (!art || !product || !store || !ready || busy || generating) return;
+    if (!art || (!product && !imageUrl) || !store || !ready || busy || generating) return;
     setBusy(true); setError(''); setProgress('Enviando sua arte…'); setReview(false);
     try {
       job.current ||= crypto.randomUUID();
-      const data = await instagramFetch('/api/creator/instagram/posts', { method: 'POST', body: JSON.stringify({ action: 'prepare', id: job.current, productId: product.id, expectedUpdatedAt: product.updated_at || null, target, caption: effectiveCaption, size: art.size }) });
+      const data = await instagramFetch('/api/creator/instagram/posts', { method: 'POST', body: JSON.stringify({ action: 'prepare', id: job.current, productId: product?.id || null, expectedUpdatedAt: product?.updated_at || null, target, caption: effectiveCaption, size: art.size }) });
       if (data.uploadUrl) {
         const response = await fetch(data.uploadUrl, { method: 'PUT', headers: data.uploadHeaders, body: art, signal: AbortSignal.timeout(90000) });
         if (!response.ok) throw new Error('O envio da sua arte não terminou. Confira sua conexão antes de retomar.');

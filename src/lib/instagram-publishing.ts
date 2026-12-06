@@ -19,7 +19,8 @@ async function transition(post: Post, status: InstagramPostStatus, patch: Record
   if (error) throw error; return data;
 }
 export async function prepareInstagramPost(storeId: string, input: Record<string, unknown>) {
-  if (!isInstagramUuid(input.id) || !isInstagramUuid(input.productId) || !['story', 'feed'].includes(String(input.target)) || typeof input.caption !== 'string' || input.caption.length > 2200 || !Number.isInteger(input.size) || Number(input.size) < 1 || Number(input.size) > 8000000) throw new InstagramInputError('Confira o produto, o formato e a arte JPEG de até 8 MB.');
+  const hasProductId = input.productId !== null && input.productId !== undefined && input.productId !== '';
+  if (!isInstagramUuid(input.id) || (hasProductId && !isInstagramUuid(input.productId)) || !['story', 'feed'].includes(String(input.target)) || typeof input.caption !== 'string' || input.caption.length > 2200 || !Number.isInteger(input.size) || Number(input.size) < 1 || Number(input.size) > 8000000) throw new InstagramInputError('Confira o produto, o formato e a arte JPEG de até 8 MB.');
   if (input.target === 'feed') {
     input = { ...input, caption: instagramBrandedCaption(input.caption) };
     if (String(input.caption).length > 2200) throw new InstagramInputError('Encurte a legenda para incluir a menção à Educalizando dentro de 2.200 caracteres.');
@@ -28,15 +29,19 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
   if (!connection) throw new InstagramInputError('Conecte o Instagram da sua loja antes de publicar.', 409);
   if (input.target === 'story' && connection.account_type !== 'BUSINESS') throw new InstagramInputError('Para publicar Stories nesta integração, conecte uma conta profissional do tipo Empresa.', 409);
   await usableInstagramToken(connection);
-  const { data: product, error } = await db.from('products').select('id,updated_at').eq('id', input.productId).eq('store_id', storeId).in('status', ['publicado', 'ativo', 'published']).is('excluido_em', null).maybeSingle();
-  if (error) throw error; if (!product) throw new InstagramInputError('Selecione um produto publicado da sua loja.', 404);
-  if ((product.updated_at || null) !== (input.expectedUpdatedAt || null)) throw new InstagramInputError('O produto foi atualizado. Recarregue os dados e gere a arte novamente.', 409);
+  let resolvedProductId: string | null = null;
+  if (hasProductId) {
+    const { data: product, error } = await db.from('products').select('id,updated_at').eq('id', input.productId).eq('store_id', storeId).in('status', ['publicado', 'ativo', 'published']).is('excluido_em', null).maybeSingle();
+    if (error) throw error; if (!product) throw new InstagramInputError('Selecione um produto publicado da sua loja.', 404);
+    if ((product.updated_at || null) !== (input.expectedUpdatedAt || null)) throw new InstagramInputError('O produto foi atualizado. Recarregue os dados e gere a arte novamente.', 409);
+    resolvedProductId = product.id;
+  }
   const bucket = resolveBucket('product-covers'), key = `uploads/${storeId}/instagram/${input.id}.jpg`;
   const imageUrl = publicImageObjectUrl(bucket, key); if (!imageUrl) throw new InstagramInputError('O armazenamento das artes precisa ser configurado pela Educalizando.', 503);
   const { data: previous, error: previousError } = await db.from('creator_instagram_posts').select('*').eq('id', input.id).eq('store_id', storeId).maybeSingle();
   if (previousError) throw previousError;
   let post: Post = previous;
-  if (post && (post.product_id !== input.productId || post.target !== input.target || post.caption !== input.caption || post.image_size !== input.size || post.connection_id !== connection.id)) throw new InstagramInputError('Esta solicitação já foi usada. Gere uma nova arte.', 409);
+  if (post && ((post.product_id || null) !== resolvedProductId || post.target !== input.target || post.caption !== input.caption || post.image_size !== input.size || post.connection_id !== connection.id)) throw new InstagramInputError('Esta solicitação já foi usada. Gere uma nova arte.', 409);
   if (!post) {
     if (typeof readInstagramDailyQuota === 'function') {
       const quota = await readInstagramDailyQuota(storeId);
@@ -49,7 +54,7 @@ export async function prepareInstagramPost(storeId: string, input: Record<string
         );
       }
     }
-    const { data, error: insertError } = await db.from('creator_instagram_posts').insert({ id: input.id, store_id: storeId, connection_id: connection.id, product_id: product.id, target: input.target, caption: input.caption, image_key: key, image_url: imageUrl, image_size: input.size }).select('*').single();
+    const { data, error: insertError } = await db.from('creator_instagram_posts').insert({ id: input.id, store_id: storeId, connection_id: connection.id, product_id: resolvedProductId, target: input.target, caption: input.caption, image_key: key, image_url: imageUrl, image_size: input.size }).select('*').single();
     if (insertError) {
       if (insertError.code === '23505') throw new InstagramInputError('Solicitação já recebida. Consulte o histórico antes de repetir.', 409);
       throw insertError;
@@ -80,8 +85,10 @@ export async function advanceInstagramPost(storeId: string, id: string, publish:
     return safeInstagramPost(post);
   }
   if (!publish) return safeInstagramPost(post);
-  const { data: product, error: productError } = await db.from('products').select('id').eq('id', post.product_id).eq('store_id', storeId).in('status', ['publicado', 'ativo', 'published']).is('excluido_em', null).maybeSingle();
-  if (productError) throw productError; if (!product) throw new InstagramInputError('O produto não está mais publicado nesta loja.', 409);
+  if (post.product_id) {
+    const { data: product, error: productError } = await db.from('products').select('id').eq('id', post.product_id).eq('store_id', storeId).in('status', ['publicado', 'ativo', 'published']).is('excluido_em', null).maybeSingle();
+    if (productError) throw productError; if (!product) throw new InstagramInputError('O produto não está mais publicado nesta loja.', 409);
+  }
   if (post.status === 'awaiting_upload') {
     let object;
     try { object = await headObject(resolveBucket('product-covers'), post.image_key); }

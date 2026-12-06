@@ -75,7 +75,43 @@ export default function InstagramStudioView(p: Props) {
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
       <section id="instagram-editor" className="min-w-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white">
         <div className="border-b border-slate-100 px-5 py-5 sm:px-6"><div className="flex items-center justify-between gap-3"><h2 className="text-sm font-bold text-slate-900">Monte sua publicação</h2><a href="#instagram-preview" className="inline-flex min-h-9 items-center text-[11px] font-semibold text-violet-700 xl:hidden">Ver prévia</a><span className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400"><span className="h-1.5 w-1.5 rounded-full bg-violet-500" />Prévia automática</span></div>
-          <label className="mt-4 block text-[11px] font-semibold text-slate-500">Material publicado<select value={p.productId} disabled={p.busy} onChange={e => p.onProduct(e.target.value)} className="mt-2 min-h-12 w-full truncate rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none focus:border-violet-400"><option value="">Selecione um material</option>{p.products.map(item => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select></label>
+          <div className="mt-4 space-y-2">
+            <label className="block text-[11px] font-semibold text-slate-500">Material publicado ou post livre<select value={p.productId} disabled={p.busy} onChange={e => p.onProduct(e.target.value)} className="mt-2 min-h-12 w-full truncate rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm font-medium text-slate-800 outline-none focus:border-violet-400"><option value="">Post livre (somente minha imagem + legenda)</option>{p.products.map(item => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select></label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3.5 text-xs font-bold text-violet-800 hover:bg-violet-100">
+                <ImagePlus className="h-4 w-4" />
+                Enviar nova imagem
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={p.busy}
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8000000) {
+                      toast.error('Escolha JPG, PNG ou WebP de até 8 MB.');
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        p.onImage(reader.result);
+                        toast.success('Imagem carregada na prévia! Edite a legenda e publique.');
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {p.imageUrl && (
+                <button type="button" disabled={p.busy} onClick={() => p.onImage('')} className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                  Remover imagem enviada
+                </button>
+              )}
+            </div>
+          </div>
           <label className="mt-4 block text-[11px] font-semibold text-slate-500">
             @ do criador no Instagram (para marcação)
             <input
